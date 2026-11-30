@@ -813,7 +813,8 @@ def get_full_microstructure_payload(cycle_id: Optional[str] = None) -> Dict[str,
         quad_id=quad_id,
         basis_pts=basis_pts_val,
         fii_ls_pct=fii_ls,
-        as_of_date=session_dt_str
+        as_of_date=session_dt_str,
+        fii_strategy_diag=participant_oi.get("fii_strategy_diagnosis") if participant_oi else None
     )
     
     return {

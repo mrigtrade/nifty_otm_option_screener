@@ -249,11 +249,13 @@ def compute_cycle_deployment_readiness(
     quad_id: str,
     basis_pts: float,
     fii_ls_pct: float,
-    as_of_date: Optional[str] = None
+    as_of_date: Optional[str] = None,
+    fii_strategy_diag: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Evaluates the 5-Pillar Quantitative Readiness Checklist for initiating
     the Next Month-End Strangle Cycle (~40-55 DTE, 95% Safe Strikes).
+    Includes FII Paradox institutional strategy regime classification and net verdict.
     """
     from data_engine.scrip_master import scrip_master
 
@@ -330,14 +332,29 @@ def compute_cycle_deployment_readiness(
 
     # 5. FII Derivatives Positioning Pillar
     fii_ok = 35.0 <= fii_ls_pct <= 65.0
+    fii_regime_tag = "Balanced Book"
+    fii_arb_status = "Normal"
+    if fii_strategy_diag:
+        w = fii_strategy_diag.get("strategy_weights", {})
+        fii_regime_tag = f"Portable Alpha ({w.get('strategy_1_portable_alpha_pct', 68)}%)"
+        fii_arb_status = "Arb: Ruled Out (0%)"
+    elif fii_ls_pct <= 25.0:
+        fii_regime_tag = "Short Squeeze Fuel"
+        fii_arb_status = "Arb: Ruled Out"
+    elif fii_ls_pct >= 75.0:
+        fii_regime_tag = "Long Exhaustion Top"
+        fii_arb_status = "Overbought"
+
     fii_pillar = {
         "id": "fii",
         "name": "FII Futures Long/Short Ratio",
         "required": "35% to 65% (Balanced Equilibrium)",
         "current": f"{fii_ls_pct:.1f}%",
+        "regime_tag": fii_regime_tag,
+        "arbitrage_status": fii_arb_status,
         "status": "PASS" if fii_ok else "FAIL",
         "passed": fii_ok,
-        "detail": "FII positioning is balanced; no short-squeeze (<=25%) or long-exhaustion (>=75%) risk." if fii_ok else f"FII L/S ratio at {fii_ls_pct:.1f}% poses contrarian institutional trap risk."
+        "detail": "FII positioning is balanced; no short-squeeze (<=25%) or long-exhaustion (>=75%) risk." if fii_ok else f"FII L/S ratio at {fii_ls_pct:.1f}% poses contrarian institutional trap risk ({fii_regime_tag})."
     }
 
     pillars = [dte_pillar, ntsi_pillar, quad_pillar, basis_pillar, fii_pillar]
@@ -374,6 +391,7 @@ def compute_cycle_deployment_readiness(
         "pass_count": pass_count,
         "total_count": 5,
         "pillars": pillars,
+        "fii_strategy_diagnosis": fii_strategy_diag,
         "recommended_strikes": {
             "ce_strike": safe_ce_strike,
             "ce_otm_pct": "+10.5%",

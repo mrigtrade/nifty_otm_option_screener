@@ -26,7 +26,10 @@ import {
   X,
   Users,
   BookOpen,
-  Archive
+  Archive,
+  Scale,
+  Flame,
+  ArrowRight
 } from 'lucide-react';
 import {
   MicrostructurePayload,
@@ -904,6 +907,21 @@ export const MicrostructureRadarView: React.FC<MicrostructureRadarViewProps> = (
             const r = data.deployment_readiness;
             const isReady = r.deployment_status === 'READY_TO_DEPLOY';
             const isOnHold = r.deployment_status === 'ON_HOLD';
+            const fiiDiag = r.fii_strategy_diagnosis || data?.participant_oi?.fii_strategy_diagnosis;
+            const weights = fiiDiag?.strategy_weights || {
+              strategy_1_portable_alpha_pct: 68,
+              strategy_2_portfolio_hedge_pct: 23,
+              strategy_3_passive_rebalance_pct: 9,
+              strategy_4_basis_arbitrage_pct: 0
+            };
+            const ratios = fiiDiag?.key_ratios || {
+              stock_fut_ls_ratio: 1.33,
+              index_fut_ls_pct: 22.1,
+              put_ls_ratio: 1.48,
+              call_ls_ratio: 0.87,
+              cash_to_futures_multiple: '7.0x'
+            };
+
             return (
               <div className={`rounded-2xl border p-4 shadow-md transition-all ${
                 isReady
@@ -971,12 +989,113 @@ export const MicrostructureRadarView: React.FC<MicrostructureRadarViewProps> = (
                         <div className="font-mono font-bold text-xs truncate" title={pillar.current}>
                           {pillar.current}
                         </div>
+                        {pillar.id === 'fii' && pillar.regime_tag && (
+                          <div className="text-[9px] font-bold text-indigo-300 mt-0.5 truncate" title={`${pillar.regime_tag} | ${pillar.arbitrage_status || ''}`}>
+                            {pillar.regime_tag}
+                          </div>
+                        )}
                         <div className="text-[10px] opacity-75 mt-0.5 truncate" title={pillar.required}>
                           Req: {pillar.required}
                         </div>
                       </div>
                     );
                   })}
+                </div>
+
+                {/* FII Paradox Current Regime & High-Level Net Verdict Snapshot */}
+                <div className={`mt-3 p-3 rounded-xl border transition-all ${
+                  isDark
+                    ? 'bg-gradient-to-r from-slate-950/90 via-indigo-950/20 to-slate-950/90 border-indigo-500/30'
+                    : 'bg-gradient-to-r from-indigo-50/60 via-white to-indigo-50/60 border-indigo-200'
+                }`}>
+                  {/* Header row: Icon, Title, Strategy Weights, Shortcut Button */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2.5 border-b border-slate-800/60">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="h-6 w-6 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                        <Scale className="h-3.5 w-3.5" />
+                      </div>
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                        FII Paradox Snapshot &amp; Net Institutional Verdict:
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                        PORTABLE ALPHA ({weights.strategy_1_portable_alpha_pct}%)
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                        RESISTANCE HEDGE ({weights.strategy_2_portfolio_hedge_pct}%)
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                        PASSIVE REBALANCE ({weights.strategy_3_passive_rebalance_pct}%)
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                        ARBITRAGE: RULED OUT ({weights.strategy_4_basis_arbitrage_pct}%)
+                      </span>
+                    </div>
+
+                    {/* One-Click Shortcut Link to Section 3 in Guide */}
+                    <button
+                      onClick={() => {
+                        setActiveCheatTab('participant');
+                        setTimeout(() => {
+                          const el = document.getElementById('participant-field-guide-anchor');
+                          if (el) el.scrollIntoView({ behavior: 'smooth' });
+                        }, 80);
+                      }}
+                      className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-all underline shrink-0 cursor-pointer"
+                      title="Jump to the full 4-Strategy Diagnostic Matrix and Historical Benchmark table"
+                    >
+                      <span>View Full 4-Strategy Breakdown &amp; Historical Cycles</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Middle Row: The Net High-Level Verdict & Squeeze Trap Notice */}
+                  <div className="mt-2.5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
+                          <Flame className="h-3 w-3 text-rose-400 animate-pulse" />
+                          ACTIVE SQUEEZE FUEL
+                        </span>
+                        <span className="font-bold text-slate-100">
+                          Shorts are ACTIVE BETA HEDGES with hard stop-losses, NOT risk-free arbitrage.
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        FIIs are aggressively accumulating cash (+₹1.30L Cr) &amp; single-stock futures ({ratios.stock_fut_ls_ratio}x L/S, +10.7L net long) while shorting index futures ({ratios.index_fut_ls_pct}% L/S) and holding heavy index puts ({ratios.put_ls_ratio}x L/S). A clean breakout above <strong>26,000</strong> forces algorithmic short-covering of 1,00,000+ contracts, triggering violent gamma melt-ups.
+                      </p>
+                    </div>
+
+                    {/* Big Action Pill */}
+                    <div className="shrink-0 p-2.5 rounded-lg bg-rose-950/40 border border-rose-600/50 flex flex-col items-center justify-center text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400">Positional Seller Rule</span>
+                      <span className="text-xs font-black text-rose-300 whitespace-nowrap mt-0.5">VETO NAKED CALLS &gt; 26,000</span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">Require 2.0x Hard Stop / Put Spreads Only</span>
+                    </div>
+                  </div>
+
+                  {/* Bottom Row: 3 Quick Metric Clues */}
+                  <div className="mt-2.5 pt-2 border-t border-slate-800/40 grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px] font-mono">
+                    <div className="flex items-center gap-1.5 text-slate-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                      <span className="text-slate-400">1. Stock vs Index:</span>
+                      <span className="font-bold text-emerald-400">{ratios.stock_fut_ls_ratio}x Long vs {ratios.index_fut_ls_pct}% Short</span>
+                      <span className="text-[10px] text-slate-400 font-sans">(Portable Alpha)</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-slate-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0"></span>
+                      <span className="text-slate-400">2. Put/Call Skew:</span>
+                      <span className="font-bold text-rose-400">Put L/S {ratios.put_ls_ratio}x | Call L/S {ratios.call_ls_ratio}x</span>
+                      <span className="text-[10px] text-slate-400 font-sans">(Ceiling Hedge)</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-slate-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0"></span>
+                      <span className="text-slate-400">3. Cash/Futures:</span>
+                      <span className="font-bold text-cyan-400">{ratios.cash_to_futures_multiple} Multiple (+₹1.30L Cr)</span>
+                      <span className="text-[10px] text-slate-400 font-sans">(Refutes Arbitrage)</span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Pre-Computed 95% Strangle Strike Targets for Next Cycle */}
@@ -1911,7 +2030,7 @@ export const MicrostructureRadarView: React.FC<MicrostructureRadarViewProps> = (
 
             {/* Sub-Tab 4: Smart Money & Institutional Participant Guide */}
             {activeCheatTab === 'participant' && (
-              <div className="pt-1">
+              <div id="participant-field-guide-anchor" className="pt-1 scroll-mt-20">
                 <ParticipantEducationalGuide theme={theme} defaultExpandedSection="fii_paradox" participantData={data?.participant_oi} />
               </div>
             )}

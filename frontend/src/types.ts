@@ -270,6 +270,46 @@ export interface CyclePillarCheck {
   status: 'PASS' | 'FAIL' | 'PENDING';
   passed: boolean;
   detail: string;
+  regime_tag?: string;
+  arbitrage_status?: string;
+}
+
+export interface FiiStrategyDiagnosis {
+  predominant_strategy: string;
+  verdict_badge: string;
+  verdict_summary: string;
+  confidence_pct: number;
+  arbitrage_status: string;
+  strategy_weights: {
+    strategy_1_portable_alpha_pct: number;
+    strategy_2_portfolio_hedge_pct: number;
+    strategy_3_passive_rebalance_pct: number;
+    strategy_4_basis_arbitrage_pct: number;
+  };
+  key_ratios: {
+    stock_fut_ls_ratio: number;
+    index_fut_ls_pct: number;
+    put_ls_ratio: number;
+    call_ls_ratio: number;
+    cash_to_futures_multiple: string;
+    cash_inflows_cr: number;
+    futures_short_notional_cr: number;
+  };
+  diagnostic_matrix?: Array<{
+    strategy_id: number;
+    name: string;
+    weight_pct: number;
+    status: string;
+    match: boolean;
+    cash_vs_index_clue?: string;
+    stock_options_clue?: string;
+    basis_turnover_clue?: string;
+  }>;
+  option_seller_warning: {
+    squeeze_risk_level: string;
+    recommended_action: string;
+    institutional_mechanics: string;
+  };
 }
 
 export interface CycleDeploymentReadiness {
@@ -283,6 +323,7 @@ export interface CycleDeploymentReadiness {
   pass_count: number;
   total_count: number;
   pillars: CyclePillarCheck[];
+  fii_strategy_diagnosis?: FiiStrategyDiagnosis;
   recommended_strikes: {
     ce_strike: number;
     ce_otm_pct: string;
@@ -515,6 +556,7 @@ export interface ParticipantAnalysis {
   client: ClientParticipantData;
   dii: DiiParticipantData;
   overnight_verdict: OvernightParticipantVerdict;
+  fii_strategy_diagnosis?: FiiStrategyDiagnosis;
 }
 
 export interface QuadrantAnalysis {
