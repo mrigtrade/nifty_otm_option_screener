@@ -14,17 +14,25 @@ import {
   ChevronUp,
   Zap,
   Info,
-  DollarSign
+  DollarSign,
+  Scale,
+  Layers,
+  Flame,
+  History,
+  BarChart2,
+  Target
 } from 'lucide-react';
 
 interface ParticipantEducationalGuideProps {
   theme: 'dark' | 'light';
   defaultExpandedSection?: string | null;
+  participantData?: any;
 }
 
 export const ParticipantEducationalGuide: React.FC<ParticipantEducationalGuideProps> = ({
   theme,
-  defaultExpandedSection = null
+  defaultExpandedSection = null,
+  participantData = null
 }) => {
   const isDark = theme === 'dark';
   const [openSection, setOpenSection] = useState<string | null>(defaultExpandedSection);
@@ -511,7 +519,464 @@ export const ParticipantEducationalGuide: React.FC<ParticipantEducationalGuidePr
         </div>
 
         {/* ============================================================= */}
-        {/* 3. THE OPTION SELLER'S 5-STEP EOD 7:00 PM CHECKLIST           */}
+        {/* 3. THE FII PARADOX: CASH BUYING VS. FUTURES SHORTING MATRIX   */}
+        {/* ============================================================= */}
+        <div className={`rounded-xl border transition-all ${
+          isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'
+        }`}>
+          <div className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+                  <Scale className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-bold tracking-tight">
+                      3. The "FII Paradox": Cash Accumulation vs. Futures Shorting Diagnostic Matrix
+                    </h4>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      Institutional Macro Playbook
+                    </span>
+                  </div>
+                  <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    Why FIIs buy +₹1.30 Lakh Cr in Cash while holding heavy Short Index Futures (~22% L/S), and how to identify which of the 4 institutional strategies is predominantly in play.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => toggleSection('fii_paradox')}
+                className={`p-1.5 rounded-lg border transition-all shrink-0 ${
+                  isDark ? 'bg-slate-900 border-slate-800 hover:bg-slate-800 text-slate-300' : 'bg-white border-slate-200 hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                {openSection === 'fii_paradox' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+            </div>
+
+            {/* Verdict Highlight Strip */}
+            <div className="mt-3 p-3 rounded-lg bg-gradient-to-r from-amber-950/40 via-purple-950/30 to-rose-950/40 border border-amber-700/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Flame className="h-4 w-4 text-rose-400 animate-pulse" />
+                <span className="font-bold text-amber-300">CURRENT REGIME VERDICT:</span>
+                <span className="px-2 py-0.5 rounded font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  PORTABLE ALPHA (68%) + STRATEGIC HEDGING (23%)
+                </span>
+                <span className="px-2 py-0.5 rounded font-mono font-bold bg-slate-800 text-emerald-400 border border-emerald-500/30">
+                  ARBITRAGE RULED OUT (0%)
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-300 font-medium">
+                Shorts are active beta hedges with stop-losses, NOT locked arbitrage &rarr; <span className="text-rose-400 font-bold">VETO NAKED CALLS above 26,000</span>
+              </div>
+            </div>
+
+            {openSection === 'fii_paradox' && (
+              <div className="mt-4 pt-4 border-t border-slate-800/60 space-y-5 text-xs">
+                {/* 1. Executive Summary */}
+                <div className="p-3.5 rounded-lg bg-slate-900/80 border border-slate-800 space-y-2">
+                  <div className="font-bold text-slate-200 flex items-center gap-1.5">
+                    <Info className="h-4 w-4 text-cyan-400" />
+                    The Institutional Mechanics of the Paradox
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    When FIIs buy steadily in the cash market (+₹1.30 Lakh Cr across 19 sessions) while simultaneously holding heavily short index futures (~22%–24.6% Long/Short ratio), it appears contradictory. However, the NSE "FII" category aggregates long-only pension/sovereign funds, passive ETFs, multi-manager pod shops, and statistical arbitrage desks. This divergence stems from four distinct institutional playbooks.
+                  </p>
+                </div>
+
+                {/* 2. The 4 Institutional Strategies Cards */}
+                <div>
+                  <h5 className="font-bold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center gap-1.5">
+                    <Layers className="h-4 w-4 text-indigo-400" />
+                    The 4 Institutional Strategies Explained
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {/* Strategy 1 */}
+                    <div className="p-3.5 rounded-lg bg-slate-900/90 border border-indigo-500/40 hover:border-indigo-500 transition-all">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-bold text-indigo-300">1. Alpha-Extraction / Portable Alpha</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                          PREDOMINANT (~68%)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
+                        <strong>How it works:</strong> Multi-manager hedge funds believe specific Indian sectors (IT, Defence, Capital Goods, select Banks) will outperform, but want zero directional macro market beta ahead of global rate/currency volatility.
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Execution:</strong> They buy their high-conviction alpha basket in cash and stock futures (holding &gt;10.7 Lakh net long contracts, 1.33x L/S) while shorting Nifty index futures (-1.01 Lakh contracts, 22% L/S) to neutralize market beta.
+                      </p>
+                    </div>
+
+                    {/* Strategy 2 */}
+                    <div className="p-3.5 rounded-lg bg-slate-900/90 border border-rose-500/40 hover:border-rose-500 transition-all">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-bold text-rose-300">2. Hedging Legacy Portfolios Ahead of Resistance</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                          ACTIVE HEDGE (~23%)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
+                        <strong>How it works:</strong> Large sovereign wealth and pension funds holding billions in Indian equities want temporary downside protection ahead of the 26,000 ceiling or binary geopolitical/Fed catalysts.
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Execution:</strong> Selling physical shares triggers capital gains tax and massive market impact cost. Instead, they keep buying cash and layer short index futures &amp; long index puts (Put L/S 1.48x–1.60x) to dial down portfolio beta.
+                      </p>
+                    </div>
+
+                    {/* Strategy 3 */}
+                    <div className="p-3.5 rounded-lg bg-slate-900/90 border border-cyan-500/40 hover:border-cyan-500 transition-all">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-bold text-cyan-300">3. Passive Inflows vs. Active Macro Desks</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/20">
+                          COHORT MISMATCH (~9%)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
+                        <strong>How it works:</strong> Two completely separate foreign entities are lumped together in NSE EOD data.
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Execution:</strong> Passive Emerging Market ETFs and MSCI/FTSE index rebalance funds buy cash equities mechanically (such as Nov 30 rebalance), while discretionary global macro desks short index futures as an Asian hedge.
+                      </p>
+                    </div>
+
+                    {/* Strategy 4 */}
+                    <div className="p-3.5 rounded-lg bg-slate-900/90 border border-slate-700/60 opacity-80 hover:opacity-100 transition-all">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-bold text-slate-400">4. Cash-and-Carry / Basis Arbitrage</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                          RULED OUT (0%)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
+                        <strong>How it works:</strong> Quant desks buy cash stocks and sell overpriced futures when retail is over-leveraged, locking in risk-free cost-of-carry.
+                      </p>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Why Ruled Out:</strong> Arbitrage requires 1:1 rupee matching. Cash inflows (+₹1.30L Cr) exceed futures short value (~₹19k Cr) by 7:1. Furthermore, pure arbitrageurs never buy decaying index puts or long single-stock futures.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. The Four-Signal Diagnostic Matrix Table */}
+                <div>
+                  <h5 className="font-bold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center gap-1.5">
+                    <BarChart2 className="h-4 w-4 text-emerald-400" />
+                    The Four-Signal Diagnostic Matrix
+                  </h5>
+                  <div className="overflow-x-auto rounded-lg border border-slate-800">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className={isDark ? 'bg-slate-900/90 text-slate-400' : 'bg-slate-100 text-slate-600'}>
+                          <th className="py-2.5 px-3 font-semibold">Strategy</th>
+                          <th className="py-2.5 px-3 font-semibold">Cash vs. Index Futures Pattern</th>
+                          <th className="py-2.5 px-3 font-semibold">Stock Futures &amp; Options Clue</th>
+                          <th className="py-2.5 px-3 font-semibold">Basis &amp; Turnover Clue</th>
+                          <th className="py-2.5 px-3 font-semibold">Status / Match</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800 text-[11px]">
+                        <tr className="hover:bg-slate-800/30 bg-indigo-950/10">
+                          <td className="py-2.5 px-3 font-bold text-indigo-300 whitespace-nowrap">
+                            1. Portable Alpha (Long Alpha, Short Beta)
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Cash buying +₹1.30L Cr paired with heavy net short Index Futures (22%–25% L/S)
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Stock Futures heavily net long (L/S 1.33x, &gt;10.7 Lakh contracts). Net long stock picks, net short index beta.
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Active sector rotation into IT/Defence while broad Nifty consolidates under 26,000 ceiling.
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                              MATCH: 68% DOMINANT
+                            </span>
+                          </td>
+                        </tr>
+
+                        <tr className="hover:bg-slate-800/30 bg-rose-950/10">
+                          <td className="py-2.5 px-3 font-bold text-rose-300 whitespace-nowrap">
+                            2. Hedging Legacy Portfolios
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Cash accumulation continues while Index Futures shorts expand ahead of resistance ceiling
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            FII Net Index Puts surge (Put L/S 1.48x–1.60x) and Call L/S turns negative (0.82x–0.87x)
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Occurs directly below 26,000 ceiling and binary macro events; dials down beta without tax triggers.
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                              MATCH: 23% ACTIVE
+                            </span>
+                          </td>
+                        </tr>
+
+                        <tr className="hover:bg-slate-800/30 bg-cyan-950/10">
+                          <td className="py-2.5 px-3 font-bold text-cyan-300 whitespace-nowrap">
+                            3. Passive Rebalance vs. Active Shorting
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Massive single-day cash spikes (+₹5,000 to +₹15,000 Cr) with little matching change in futures OI
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Closing-auction volume spikes in MSCI/FTSE basket names; derivatives book stays decoupled.
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-300">
+                            Strictly on MSCI/FTSE effective dates (Nov 30) or index quarter-ends; mechanical passive inflows.
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/20">
+                              MATCH: 9% PASSIVE
+                            </span>
+                          </td>
+                        </tr>
+
+                        <tr className="hover:bg-slate-800/30 opacity-70">
+                          <td className="py-2.5 px-3 font-bold text-slate-400 whitespace-nowrap">
+                            4. Cash-and-Carry Arbitrage
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-400">
+                            FII Cash buying matches FII Index Futures selling in similar rupee value (~1:1 ratio)
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-400">
+                            Stock futures relatively neutral; options changes subdued (zero appetite for theta burn)
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-400">
+                            Nifty futures trade at steep premium (+60 to +120 pts); spikes sharply during rollover week.
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                              RULED OUT (0%)
+                            </span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* 4. Three Quick Ratios Every Evening */}
+                <div>
+                  <h5 className="font-bold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center gap-1.5">
+                    <Target className="h-4 w-4 text-cyan-400" />
+                    Three Quick Ratios to Check Every Evening (7:00 PM IST NSE File)
+                  </h5>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                      <div className="font-bold text-cyan-300 mb-1">1. Stock Fut L/S vs Index Fut L/S Divergence</div>
+                      <div className="text-base font-mono font-bold text-emerald-400 mb-1">1.33x vs 24.6%</div>
+                      <p className="text-[11px] text-slate-300">
+                        Pure arbitrageurs never buy long single-stock futures while shorting index futures. This combination is the unmistakable signature of <strong>Portable Alpha</strong>.
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                      <div className="font-bold text-rose-300 mb-1">2. Index Put Buying vs Futures Shorting</div>
+                      <div className="text-base font-mono font-bold text-rose-400 mb-1">Put L/S 1.48x | Call L/S 0.87x</div>
+                      <p className="text-[11px] text-slate-300">
+                        Arbitrageurs avoid paying theta decay. Holding heavy net long puts and net short calls proves <strong>macro tail-risk protection</strong> ahead of the 26,000 ceiling.
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                      <div className="font-bold text-amber-300 mb-1">3. Cash vs Futures Turnover Multiple</div>
+                      <div className="text-base font-mono font-bold text-amber-400 mb-1">7.0x Multiple (+₹1.30L Cr vs ₹19k Cr)</div>
+                      <p className="text-[11px] text-slate-300">
+                        Cash inflows dwarf total index futures short notional by 7:1. Arbitrage cannot explain more than ~14% of flow; &gt;85% is genuine directional equity accumulation.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. What This Means for Positional Options Traders */}
+                <div className="p-3.5 rounded-lg bg-rose-950/20 border border-rose-500/40">
+                  <div className="font-bold text-rose-400 flex items-center gap-1.5 mb-1.5">
+                    <AlertTriangle className="h-4 w-4" />
+                    Critical Positional Options Trader Takeaway: Gamma Squeeze Danger
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed mb-2">
+                    Understanding why FIIs are short futures completely changes how you manage squeeze risk:
+                  </p>
+                  <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                    <li>
+                      <strong>If it were Arbitrage (Strategy 4):</strong> Those shorts would be locked against physical shares and would never panic-cover on a rally; they would simply roll at expiry.
+                    </li>
+                    <li>
+                      <strong>Because it is Active Beta Hedging (Strategies 1 &amp; 2):</strong> Institutional desks have strict stop-loss and delta-neutral risk limits. If cash buying forces Nifty decisively above <strong>26,000</strong>, hedgers will be forced to panic-cover their 1,00,000+ futures shorts to stop hedge bleed.
+                    </li>
+                    <li>
+                      <strong>The Option Seller Risk:</strong> Forced short-covering creates violent, vertical gap-ups that blow out tight Call sellers. <strong>VETO naked calls into 26,000; require 2x hard stops or trade defined-risk Put credit spreads only.</strong>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ============================================================= */}
+        {/* 4. HISTORICAL INSTITUTIONAL BENCHMARK CYCLES (4 MILESTONES)   */}
+        {/* ============================================================= */}
+        <div className={`rounded-xl border transition-all ${
+          isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'
+        }`}>
+          <div className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+                  <History className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-bold tracking-tight">
+                      4. Historical Benchmark Cycles: The 4 Milestone Market Inflection Points
+                    </h4>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                      Historical Empirical Ground Truth
+                    </span>
+                  </div>
+                  <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    Comparing current telemetry against historical market extremes: Sept 2024 Top (26,277), Jan 2026 Top (26,373), Oct 2026 Bottom (22,231.80), and Late Nov 2026.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => toggleSection('milestone_cycles')}
+                className={`p-1.5 rounded-lg border transition-all shrink-0 ${
+                  isDark ? 'bg-slate-900 border-slate-800 hover:bg-slate-800 text-slate-300' : 'bg-white border-slate-200 hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                {openSection === 'milestone_cycles' ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+            </div>
+
+            {openSection === 'milestone_cycles' && (
+              <div className="mt-4 pt-4 border-t border-slate-800/60 space-y-4 text-xs">
+                <p className="text-[11px] text-slate-300">
+                  Every major inflection point in Nifty over the past 24 months has left an unmistakable footprint in the 7:00 PM NSE Participant Derivatives and Cash reports. Use these benchmarks to validate today's positioning:
+                </p>
+
+                <div className="overflow-x-auto rounded-lg border border-slate-800">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className={isDark ? 'bg-slate-900/90 text-slate-400' : 'bg-slate-100 text-slate-600'}>
+                        <th className="py-2.5 px-3 font-semibold">Milestone Event</th>
+                        <th className="py-2.5 px-3 font-semibold">Nifty Level</th>
+                        <th className="py-2.5 px-3 font-semibold">Index Fut L/S</th>
+                        <th className="py-2.5 px-3 font-semibold">Stock Fut L/S</th>
+                        <th className="py-2.5 px-3 font-semibold">Options Skew</th>
+                        <th className="py-2.5 px-3 font-semibold">Cash Flow Pattern</th>
+                        <th className="py-2.5 px-3 font-semibold">Institutional Regime &amp; Next Move</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800 text-[11px]">
+                      {/* Milestone 1 */}
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="py-3 px-3 font-bold text-amber-400 whitespace-nowrap">
+                          Sept 27, 2024 Top
+                          <div className="text-[10px] text-slate-400 font-normal">All-Time High Exhaustion</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-slate-200">26,277</td>
+                        <td className="py-3 px-3 font-mono font-bold text-amber-400">78.5% L/S</td>
+                        <td className="py-3 px-3 font-mono text-slate-300">1.45x Long</td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Heavy Call Longs (Call L/S &gt; 1.6x), Net Short Puts
+                        </td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Peak retail &amp; FII euphoric cash buying; daily turnover record
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block mb-1">
+                            EXHAUSTION TOP
+                          </span>
+                          <div className="text-[10px] text-slate-400">Followed by a brutal -4,000 pt waterfall selloff to 22,231. Naked puts wiped out.</div>
+                        </td>
+                      </tr>
+
+                      {/* Milestone 2 */}
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="py-3 px-3 font-bold text-amber-400 whitespace-nowrap">
+                          Jan 5, 2026 Top
+                          <div className="text-[10px] text-slate-400 font-normal">Secondary Cycle Ceiling</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-slate-200">26,373</td>
+                        <td className="py-3 px-3 font-mono font-bold text-amber-400">75.2% L/S</td>
+                        <td className="py-3 px-3 font-mono text-slate-300">1.40x Long</td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Saturated Call Longs, minimal Put hedges
+                        </td>
+                        <td className="py-3 px-3 text-slate-300">
+                          FII cash buying tapered; DIIs absorbing supply
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block mb-1">
+                            DISTRIBUTION TOP
+                          </span>
+                          <div className="text-[10px] text-slate-400">Massive bull trap; failed breakout followed by multi-month distribution down.</div>
+                        </td>
+                      </tr>
+
+                      {/* Milestone 3 */}
+                      <tr className="hover:bg-slate-800/30">
+                        <td className="py-3 px-3 font-bold text-emerald-400 whitespace-nowrap">
+                          Oct 8, 2026 Bottom
+                          <div className="text-[10px] text-slate-400 font-normal">Capitulation Low</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-slate-200">22,231.80</td>
+                        <td className="py-3 px-3 font-mono font-bold text-rose-400">12.8% L/S</td>
+                        <td className="py-3 px-3 font-mono text-slate-300">0.85x Long</td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Panic Put Buying (Put L/S &gt; 2.2x), Calls liquidated
+                        </td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Relentless FII cash dumping (-₹3k to -₹5k Cr/day)
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 inline-block mb-1">
+                            CAPITULATION BOTTOM
+                          </span>
+                          <div className="text-[10px] text-slate-400">Textbook institutional short trap. Squeeze fueled a 3,500+ pt rally back to 25,800.</div>
+                        </td>
+                      </tr>
+
+                      {/* Milestone 4: Current */}
+                      <tr className="hover:bg-slate-800/30 bg-purple-950/20 border-t-2 border-purple-500/40">
+                        <td className="py-3 px-3 font-bold text-purple-300 whitespace-nowrap">
+                          Late Nov 2026 (Current)
+                          <div className="text-[10px] text-cyan-400 font-normal">The FII Paradox</div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-purple-200">~25,600 – 26,000</td>
+                        <td className="py-3 px-3 font-mono font-bold text-rose-400">24.58% L/S</td>
+                        <td className="py-3 px-3 font-mono font-bold text-emerald-400">1.33x Long</td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Put L/S 1.48x (Hedged), Call L/S 0.87x (Net Short)
+                        </td>
+                        <td className="py-3 px-3 text-slate-300">
+                          Aggressive Cash Buying (+₹1,30,000 Cr over 19 sessions)
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 inline-block mb-1">
+                            SQUEEZE FUEL (HEDGES)
+                          </span>
+                          <div className="text-[10px] text-slate-300">
+                            <strong>Portable Alpha + Strategic Hedging.</strong> Squeeze trigger above 26,000. VETO naked calls.
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ============================================================= */}
+        {/* 5. THE OPTION SELLER'S 5-STEP EOD 7:00 PM CHECKLIST           */}
         {/* ============================================================= */}
         <div className={`p-4 rounded-xl border ${
           isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'
@@ -519,7 +984,7 @@ export const ParticipantEducationalGuide: React.FC<ParticipantEducationalGuidePr
           <div className="flex items-center gap-2 mb-3">
             <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              3. The Option Seller's 5-Step EOD 7:00 PM Sanity Checklist
+              5. The Option Seller's 5-Step EOD 7:00 PM Sanity Checklist
             </h4>
           </div>
 

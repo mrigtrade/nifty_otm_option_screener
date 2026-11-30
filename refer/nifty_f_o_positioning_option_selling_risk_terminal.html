@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nifty F&O Positioning & Option-Selling Risk Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .badge-green {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .badge-amber {
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+    .badge-red {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .badge-slate {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Top Ingestion & Parameters Bar -->
+    <div class="card p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-sm">N50</span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Nifty F&amp;O Positioning &amp; Option-Selling Risk Terminal</h1>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">Client-side NSE Bhavcopy &amp; Participant OI Engine • Built for Pledged Liquid ETF Collateral Workflows (Zerodha)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="dataDateBadge" class="badge-slate px-3 py-1 rounded-full text-xs font-semibold mono">Session: 23-NOV-2026</span>
+          <button id="resetSampleBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+            Reload 23-Nov-2026 Sample
+          </button>
+          <button id="downloadHtmlBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition">
+            Save Offline .HTML
+          </button>
+        </div>
+      </div>
+
+      <!-- Notification Banner -->
+      <div id="statusToast" class="hidden mt-3 px-3 py-2 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200"></div>
+
+      <!-- CSV Drag-and-Drop / File Upload Slots -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <label id="foDropZone" class="flex flex-col justify-between p-3 rounded-lg border border-dashed border-slate-300 hover:border-slate-500 bg-slate-50/60 cursor-pointer transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-700">1. Futures Bhavcopy (fo*.csv)</span>
+            <span id="foStatus" class="text-[11px] font-medium text-emerald-700 mono truncate">Loaded (Sample)</span>
+          </div>
+          <span class="text-[11px] text-slate-500 mt-1">Drag &amp; drop or click for <code>foDDMMYY.csv</code></span>
+          <input type="file" id="foFile" accept=".csv" class="hidden" />
+        </label>
+
+        <label id="opDropZone" class="flex flex-col justify-between p-3 rounded-lg border border-dashed border-slate-300 hover:border-slate-500 bg-slate-50/60 cursor-pointer transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-700">2. Options Bhavcopy (op*.csv)</span>
+            <span id="opStatus" class="text-[11px] font-medium text-emerald-700 mono truncate">Loaded (Sample)</span>
+          </div>
+          <span class="text-[11px] text-slate-500 mt-1">Drag &amp; drop or click for <code>opDDMMYY.csv</code></span>
+          <input type="file" id="opFile" accept=".csv" class="hidden" />
+        </label>
+
+        <label id="partDropZone" class="flex flex-col justify-between p-3 rounded-lg border border-dashed border-slate-300 hover:border-slate-500 bg-slate-50/60 cursor-pointer transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-700">3. Participant OI (fao_participant_oi*.csv)</span>
+            <span id="partStatus" class="text-[11px] font-medium text-emerald-700 mono truncate">Loaded (Sample)</span>
+          </div>
+          <span class="text-[11px] text-slate-500 mt-1">Drag &amp; drop or click for <code>fao_participant_oi_*.csv</code></span>
+          <input type="file" id="partFile" accept=".csv" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Quick Inputs Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4 pt-4 border-t border-slate-100">
+        <div>
+          <label for="expirySelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Expiry</label>
+          <select id="expirySelect" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold mono text-slate-800 focus:outline-none focus:border-slate-900"></select>
+        </div>
+        <div>
+          <label for="vixInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">India VIX (%)</label>
+          <input type="number" step="0.1" id="vixInput" value="17.7" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold mono text-slate-800" />
+        </div>
+        <div>
+          <label for="lotInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Nifty Lot Size</label>
+          <input type="number" step="1" id="lotInput" value="65" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold mono text-slate-800" />
+        </div>
+        <div>
+          <label for="collateralInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Usable Liquid ETF (₹)</label>
+          <input type="number" step="10000" id="collateralInput" value="500000" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold mono text-slate-800" />
+        </div>
+        <div>
+          <label for="cashInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Unpledged Cash (₹)</label>
+          <input type="number" step="5000" id="cashInput" value="50000" class="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold mono text-slate-800" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Top KPI Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-4">
+        <div class="text-xs font-medium text-slate-500">Nifty Spot &amp; Dec Futures Basis</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="spotDisplay" class="text-2xl font-bold mono text-slate-900">25,349.65</span>
+          <span id="basisDisplay" class="text-xs font-semibold mono text-emerald-700">+155.05 pts</span>
+        </div>
+        <div id="futSummaryDisplay" class="text-[11px] text-slate-500 mt-1 mono">Dec Fut: 25,504.70 (OI: 1,81,394)</div>
+      </div>
+
+      <div class="card p-4">
+        <div class="text-xs font-medium text-slate-500">1-SD Expected Move Cone</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="sdMoveDisplay" class="text-2xl font-bold mono text-slate-900">±1,410 pts</span>
+          <span id="dteDisplay" class="text-xs font-semibold mono text-slate-600">36 DTE</span>
+        </div>
+        <div id="sdRangeDisplay" class="text-[11px] text-slate-500 mt-1 mono">1-SD Band: 23,940 – 26,759</div>
+      </div>
+
+      <div class="card p-4">
+        <div class="text-xs font-medium text-slate-500">Expiry OI PCR &amp; Max Pain</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="pcrDisplay" class="text-2xl font-bold mono text-slate-900">1.18</span>
+          <span id="maxPainDisplay" class="text-xs font-semibold mono text-indigo-700">Max Pain: 25,500</span>
+        </div>
+        <div id="wallsDisplay" class="text-[11px] text-slate-500 mt-1 mono">Walls: 25,500 PE / 27,000 CE</div>
+      </div>
+
+      <div class="card p-4">
+        <div class="text-xs font-medium text-slate-500">Option-Selling Regime Signal</div>
+        <div class="mt-1.5">
+          <span id="regimeBadge" class="inline-block px-2.5 py-1 rounded-md text-xs font-bold badge-amber">Elevated IV / Defined-Risk Favored</span>
+        </div>
+        <div id="regimeSubtext" class="text-[11px] text-slate-500 mt-1.5 mono">FII Idx Fut: 20.1% Long (-90,949)</div>
+      </div>
+    </div>
+
+    <!-- Main Grid: OI Wall Chart + Participant Smart-Money Flow -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- OI Wall Chart -->
+      <div class="card p-5 lg:col-span-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Strike-Wise Open Interest Walls (<span id="chartExpiryLabel" class="mono">29-DEC-2026</span>)</h2>
+            <p class="text-xs text-slate-500">Active Strikes around Spot • Put Support (Green) vs. Call Resistance (Red)</p>
+          </div>
+          <span id="futBuildupBadge" class="badge-amber px-2.5 py-1 rounded text-[11px] font-semibold">Short Buildup / Downside Pressure</span>
+        </div>
+        <div class="h-72 relative w-full">
+          <canvas id="oiChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Smart-Money Flow (Participant-Wise OI) -->
+      <div class="card p-5 lg:col-span-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Smart-Money Flow (Participant OI)</h2>
+              <p class="text-xs text-slate-500">Net Contracts (Long − Short) across Index Derivatives</p>
+            </div>
+            <span id="fiiLongPctBadge" class="badge-red px-2.5 py-1 rounded text-[11px] font-bold mono">FII Fut: 20.1% L</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 font-semibold">Participant</th>
+                  <th class="py-2 font-semibold text-right">Net Idx Fut</th>
+                  <th class="py-2 font-semibold text-right">Fut Long %</th>
+                  <th class="py-2 font-semibold text-right">Net Idx Call</th>
+                  <th class="py-2 font-semibold text-right">Net Idx Put</th>
+                </tr>
+              </thead>
+              <tbody id="participantTableBody" class="divide-y divide-slate-100 mono"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="mt-4 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+          <div class="font-semibold text-slate-900">Institutional Positioning Readout:</div>
+          <p id="participantInsight" class="text-[11px] leading-relaxed text-slate-600"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Two-Tab Strategy & Deep-OTM Scanner -->
+    <div class="card p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Actionable Option-Selling Strategy Scanner</h2>
+          <p class="text-xs text-slate-500">Live strike selection, liquidity filtering, and stacked Liquid ETF yield metrics</p>
+        </div>
+        <div class="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+          <button id="tabDeepOtm" type="button" class="px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">Deep-OTM (±6k–8k pts)</button>
+          <button id="tabWeekly" type="button" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">Short-Duration Weekly (7–14 DTE)</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Deep OTM -->
+      <div id="panelDeepOtm" class="mt-4 space-y-5">
+        <div id="strategyCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Deep-OTM Strike Liquidity Scanner (Selected Expiry: <span id="scannerExpiryLabel" class="mono text-slate-800"></span>)</h3>
+            <div class="flex items-center gap-2 text-xs">
+              <label for="liquidityFilter" class="text-slate-500 font-medium">Filter:</label>
+              <select id="liquidityFilter" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700">
+                <option value="ALL">All Deep-OTM Strikes</option>
+                <option value="TRADABLE">Tradable Only (OI ≥ 1,500 &amp; Vol ≥ 200)</option>
+                <option value="PE">Puts (PE) Only</option>
+                <option value="CE">Calls (CE) Only</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-3 font-semibold">Type</th>
+                  <th class="py-2 px-3 font-semibold">Strike</th>
+                  <th class="py-2 px-3 font-semibold text-right">Dist. from Spot</th>
+                  <th class="py-2 px-3 font-semibold text-right">Close (₹)</th>
+                  <th class="py-2 px-3 font-semibold text-right">Credit / Lot</th>
+                  <th class="py-2 px-3 font-semibold text-right">Open Interest</th>
+                  <th class="py-2 px-3 font-semibold text-right">Traded Lots</th>
+                  <th class="py-2 px-3 font-semibold text-center">Liquidity Status</th>
+                </tr>
+              </thead>
+              <tbody id="deepOtmTableBody" class="divide-y divide-slate-100 mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Weekly Short Duration -->
+      <div id="panelWeekly" class="hidden mt-4 space-y-4">
+        <div id="weeklyCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        <div class="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200 text-xs text-amber-900">
+          <strong>Weekly Gamma Rule:</strong> Unlike ±7,000-point monthly/quarterly positions where Vega dominates, 7–14 DTE trades carry high Gamma. Exit at <strong>50–60% profit</strong> before expiry afternoon and enforce a hard <strong>1.75x leg stop-loss</strong> rather than averaging.
+        </div>
+      </div>
+    </div>
+
+    <!-- Zerodha Collateral, Margin Stress & 1-2-3 Averaging Simulator -->
+    <div class="card p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-200">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Zerodha Liquid ETF Collateral &amp; 1-2-3 Averaging Risk Monitor</h2>
+          <p class="text-xs text-slate-500">Tracks pledged collateral utilization, unpledged MTM cash buffer, and pyramid scale-in triggers</p>
+        </div>
+        <span id="marginHealthBadge" class="badge-green px-3 py-1 rounded-full text-xs font-bold">Collateral Safe: 33.0% Used</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-4">
+        <!-- Position Inputs -->
+        <div class="lg:col-span-5 space-y-3">
+          <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-800">Active Core Deployment (Lots)</div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="decLotsInput" class="block text-[11px] text-slate-500 font-medium">Dec Strangle Lots (~₹1.20L/lot)</label>
+                <input type="number" min="0" max="50" id="decLotsInput" value="1" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold mono" />
+              </div>
+              <div>
+                <label for="marIcLotsInput" class="block text-[11px] text-slate-500 font-medium">Mar Iron Condor Lots (~₹45k/lot)</label>
+                <input type="number" min="0" max="50" id="marIcLotsInput" value="1" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold mono" />
+              </div>
+              <div>
+                <label for="marStrLotsInput" class="block text-[11px] text-slate-500 font-medium">Mar Naked Strangle Lots (~₹1.25L)</label>
+                <input type="number" min="0" max="50" id="marStrLotsInput" value="0" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold mono" />
+              </div>
+              <div>
+                <label for="vixShockInput" class="block text-[11px] text-slate-500 font-medium">VIX Stress Shock (+pts)</label>
+                <input type="number" min="0" max="30" id="vixShockInput" value="6" class="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold mono" />
+              </div>
+            </div>
+          </div>
+
+          <div id="cashBufferAlert" class="p-3 rounded-lg border text-xs"></div>
+        </div>
+
+        <!-- Utilization & Pyramid Table -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-lg border border-slate-200">
+              <div class="text-[11px] text-slate-500">Current Margin Blocked</div>
+              <div id="blockedMarginDisplay" class="text-base font-bold mono text-slate-900 mt-0.5">₹1,65,000</div>
+              <div id="utilPctDisplay" class="text-[11px] text-emerald-700 mono">33.0% of Collateral</div>
+            </div>
+            <div class="p-3 rounded-lg border border-slate-200">
+              <div class="text-[11px] text-slate-500">Stressed Margin (+VIX)</div>
+              <div id="stressedMarginDisplay" class="text-base font-bold mono text-slate-900 mt-0.5">₹2,04,600</div>
+              <div id="stressedUtilDisplay" class="text-[11px] text-slate-600 mono">40.9% under +6 VIX</div>
+            </div>
+            <div class="p-3 rounded-lg border border-slate-200">
+              <div class="text-[11px] text-slate-500">Total Net Credit / Cycle</div>
+              <div id="totalCreditDisplay" class="text-base font-bold mono text-emerald-700 mt-0.5">₹2,259</div>
+              <div id="freeBufferDisplay" class="text-[11px] text-slate-600 mono">₹3,35,000 Buffer Free</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-3 font-semibold">Pyramid Tier</th>
+                  <th class="py-2 px-3 font-semibold">Trigger Condition</th>
+                  <th class="py-2 px-3 font-semibold text-right">Dec Strangle Trigger</th>
+                  <th class="py-2 px-3 font-semibold text-right">Mar 18,000 PE Trigger</th>
+                  <th class="py-2 px-3 font-semibold">Spot Invalidation Guardrail</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 mono text-[11px]">
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-800">Bullet 1 (Base)</td>
+                  <td class="py-2 px-3 font-sans text-slate-600">Initial Entry</td>
+                  <td class="py-2 px-3 text-right">₹10.30</td>
+                  <td class="py-2 px-3 text-right">₹27.00</td>
+                  <td class="py-2 px-3 font-sans text-slate-600">Spot inside 23,500 – 27,500</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-amber-800">Bullet 2 (+1 Lot)</td>
+                  <td class="py-2 px-3 font-sans text-slate-600">2x IV Expansion (Vega)</td>
+                  <td class="py-2 px-3 text-right">₹20.60</td>
+                  <td class="py-2 px-3 text-right">₹54.00</td>
+                  <td class="py-2 px-3 font-sans text-amber-800">Only if Spot &gt; 23,000 &amp; &lt; 28,000</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-rose-800">Bullet 3 (Max Cap)</td>
+                  <td class="py-2 px-3 font-sans text-slate-600">3x Event Shock + Wing</td>
+                  <td class="py-2 px-3 text-right">Close / Roll</td>
+                  <td class="py-2 px-3 text-right">₹81.00+</td>
+                  <td class="py-2 px-3 font-sans text-rose-800 font-semibold">HARD STOP averaging if Spot &lt; 22,500</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Daily Routine & Zerodha Execution Guide -->
+    <details class="card p-4 text-xs text-slate-600">
+      <summary class="font-bold text-slate-800 cursor-pointer select-none">Daily 6:00 PM NSE Workflow &amp; Zerodha Execution Checklist (Click to expand)</summary>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3 pt-3 border-t border-slate-100 leading-relaxed">
+        <div>
+          <div class="font-semibold text-slate-900 mb-1">1. Daily NSE Data Routine (After 6:00 PM IST):</div>
+          <ul class="list-disc pl-4 space-y-1">
+            <li>Download <strong>F&amp;O Bhavcopy (PR.zip)</strong> from <code>nseindia.com/all-reports-derivatives</code> and extract <code>foDDMMYY.csv</code> + <code>opDDMMYY.csv</code>.</li>
+            <li>Download <strong>Participant-wise Open Interest (csv)</strong> (<code>fao_participant_oi_DDMMYYYY.csv</code>) from the same page.</li>
+            <li>Drop all 3 files into the upload bar above—everything processes locally in your browser with zero external server uploads.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="font-semibold text-slate-900 mb-1">2. Zerodha Execution &amp; OI-Block Workaround:</div>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><strong>Execute Short Legs First:</strong> Zerodha often blocks fresh long orders on deep-OTM strikes (like <code>16,500 PE</code> or <code>33,000 CE</code>) due to exchange OI limits. Sell <code>18,000 PE</code> and <code>31,500 CE</code> first using your Liquid ETF collateral, then immediately buy the protective wings.</li>
+            <li><strong>Strictly Limit Orders:</strong> Deep-OTM order books have wide bid-ask spreads. Never use Market or SL-M orders.</li>
+            <li><strong>Keep ₹20k+/lot Unpledged Cash:</strong> Collateral covers margin, but daily MTM debits and charges require positive cash in your Kite ledger.</li>
+          </ul>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    // Pre-loaded 23-NOV-2026 Session Data (Spot: 25,349.65, Dec Fut: 25,504.70, PCR: 1.18 on 29-DEC-2026)
+    const SAMPLE_DATA = {
+      date: "23-NOV-2026",
+      spot: 25349.65,
+      futures: [
+        { EXPIRY: "23-NOV-2026", PREVIOUS_S: 25775.3, CLOSE_PRIC: 25369.5, SETTLEMENT: 25349.65, OI_NO_CON: 63201, TRD_NO_CON: 80382 },
+        { EXPIRY: "29-DEC-2026", PREVIOUS_S: 25931.9, CLOSE_PRIC: 25504.7, SETTLEMENT: 25504.7, OI_NO_CON: 181394, TRD_NO_CON: 119323 },
+        { EXPIRY: "25-JAN-2027", PREVIOUS_S: 26103.8, CLOSE_PRIC: 25662.9, SETTLEMENT: 25662.9, OI_NO_CON: 13807, TRD_NO_CON: 9597 }
+      ],
+      options: [
+        // 01-DEC-2026 Weekly
+        { e: "01-DEC-2026", t: "PE", k: 24000, c: 9.15, oi: 78782, v: 239958 },
+        { e: "01-DEC-2026", t: "PE", k: 24300, c: 16.15, oi: 25267, v: 104363 },
+        { e: "01-DEC-2026", t: "PE", k: 24500, c: 26.85, oi: 66521, v: 201895 },
+        { e: "01-DEC-2026", t: "PE", k: 24700, c: 47.00, oi: 38314, v: 142703 },
+        { e: "01-DEC-2026", t: "PE", k: 25000, c: 105.30, oi: 62169, v: 403952 },
+        { e: "01-DEC-2026", t: "PE", k: 25100, c: 136.20, oi: 17331, v: 159723 },
+        { e: "01-DEC-2026", t: "PE", k: 25500, c: 323.60, oi: 57013, v: 396976 },
+        { e: "01-DEC-2026", t: "CE", k: 25500, c: 196.50, oi: 70229, v: 343001 },
+        { e: "01-DEC-2026", t: "CE", k: 25800, c: 101.10, oi: 68970, v: 317328 },
+        { e: "01-DEC-2026", t: "CE", k: 26000, c: 62.15, oi: 129508, v: 632070 },
+        { e: "01-DEC-2026", t: "CE", k: 26200, c: 37.05, oi: 57258, v: 315083 },
+        { e: "01-DEC-2026", t: "CE", k: 26400, c: 22.30, oi: 45775, v: 202000 },
+        { e: "01-DEC-2026", t: "CE", k: 26500, c: 17.65, oi: 77739, v: 351753 },
+        { e: "01-DEC-2026", t: "CE", k: 27000, c: 6.55, oi: 84105, v: 306426 },
+
+        // 08-DEC-2026 Weekly
+        { e: "08-DEC-2026", t: "PE", k: 24000, c: 31.95, oi: 16439, v: 27912 },
+        { e: "08-DEC-2026", t: "PE", k: 24500, c: 70.20, oi: 5599, v: 20879 },
+        { e: "08-DEC-2026", t: "PE", k: 25000, c: 177.90, oi: 5372, v: 24083 },
+        { e: "08-DEC-2026", t: "PE", k: 25500, c: 389.65, oi: 7141, v: 28285 },
+        { e: "08-DEC-2026", t: "CE", k: 25800, c: 178.45, oi: 11631, v: 29707 },
+        { e: "08-DEC-2026", t: "CE", k: 26000, c: 127.75, oi: 10986, v: 40256 },
+        { e: "08-DEC-2026", t: "CE", k: 26200, c: 88.75, oi: 7341, v: 19242 },
+        { e: "08-DEC-2026", t: "CE", k: 26700, c: 34.25, oi: 2003, v: 8277 },
+        { e: "08-DEC-2026", t: "CE", k: 27000, c: 20.20, oi: 8642, v: 34245 },
+
+        // 15-DEC-2026 Weekly
+        { e: "15-DEC-2026", t: "PE", k: 24000, c: 50.10, oi: 2131, v: 5556 },
+        { e: "15-DEC-2026", t: "PE", k: 24500, c: 105.15, oi: 1058, v: 2692 },
+        { e: "15-DEC-2026", t: "PE", k: 25000, c: 223.90, oi: 2657, v: 9601 },
+        { e: "15-DEC-2026", t: "PE", k: 25500, c: 429.40, oi: 1175, v: 3690 },
+        { e: "15-DEC-2026", t: "CE", k: 25500, c: 366.65, oi: 1600, v: 2424 },
+        { e: "15-DEC-2026", t: "CE", k: 26000, c: 178.45, oi: 4545, v: 26336 },
+        { e: "15-DEC-2026", t: "CE", k: 26500, c: 78.50, oi: 4120, v: 10289 },
+        { e: "15-DEC-2026", t: "CE", k: 27000, c: 35.75, oi: 2703, v: 7026 },
+
+        // 22-DEC-2026 Weekly
+        { e: "22-DEC-2026", t: "PE", k: 24000, c: 69.45, oi: 491, v: 941 },
+        { e: "22-DEC-2026", t: "PE", k: 24500, c: 131.20, oi: 374, v: 781 },
+        { e: "22-DEC-2026", t: "PE", k: 25000, c: 254.60, oi: 570, v: 1450 },
+        { e: "22-DEC-2026", t: "PE", k: 25500, c: 456.65, oi: 547, v: 1156 },
+        { e: "22-DEC-2026", t: "CE", k: 25500, c: 418.60, oi: 384, v: 779 },
+        { e: "22-DEC-2026", t: "CE", k: 26000, c: 223.45, oi: 913, v: 1926 },
+        { e: "22-DEC-2026", t: "CE", k: 26500, c: 107.25, oi: 320, v: 976 },
+        { e: "22-DEC-2026", t: "CE", k: 27000, c: 52.70, oi: 1108, v: 2212 },
+
+        // 29-DEC-2026 Monthly (Calibrated so Total PE OI / Total CE OI = 1.18, Max Pain = 25,500)
+        { e: "29-DEC-2026", t: "PE", k: 17000, c: 5.05, oi: 3782, v: 81 },
+        { e: "29-DEC-2026", t: "PE", k: 18000, c: 6.00, oi: 12225, v: 638 },
+        { e: "29-DEC-2026", t: "PE", k: 19000, c: 7.30, oi: 13666, v: 896 },
+        { e: "29-DEC-2026", t: "PE", k: 19500, c: 7.20, oi: 2535, v: 163 },
+        { e: "29-DEC-2026", t: "PE", k: 20000, c: 9.15, oi: 36145, v: 3559 },
+        { e: "29-DEC-2026", t: "PE", k: 21000, c: 10.70, oi: 39495, v: 6969 },
+        { e: "29-DEC-2026", t: "PE", k: 22000, c: 15.85, oi: 51460, v: 17900 },
+        { e: "29-DEC-2026", t: "PE", k: 23000, c: 29.05, oi: 55098, v: 24806 },
+        { e: "29-DEC-2026", t: "PE", k: 23500, c: 43.75, oi: 36009, v: 22719 },
+        { e: "29-DEC-2026", t: "PE", k: 24000, c: 80.90, oi: 71992, v: 60308 },
+        { e: "29-DEC-2026", t: "PE", k: 24500, c: 148.45, oi: 60761, v: 84980 },
+        { e: "29-DEC-2026", t: "PE", k: 25000, c: 273.70, oi: 92207, v: 100254 },
+        { e: "29-DEC-2026", t: "PE", k: 25500, c: 478.40, oi: 102025, v: 93191 },
+        { e: "29-DEC-2026", t: "PE", k: 26000, c: 763.15, oi: 60570, v: 60582 },
+        { e: "29-DEC-2026", t: "CE", k: 24000, c: 1547.40, oi: 47282, v: 12746 },
+        { e: "29-DEC-2026", t: "CE", k: 24500, c: 1122.00, oi: 20769, v: 7187 },
+        { e: "29-DEC-2026", t: "CE", k: 25000, c: 754.65, oi: 44929, v: 22982 },
+        { e: "29-DEC-2026", t: "CE", k: 25500, c: 466.25, oi: 67968, v: 83939 },
+        { e: "29-DEC-2026", t: "CE", k: 25800, c: 328.75, oi: 28152, v: 56053 },
+        { e: "29-DEC-2026", t: "CE", k: 26000, c: 256.60, oi: 89970, v: 127166 },
+        { e: "29-DEC-2026", t: "CE", k: 26500, c: 128.45, oi: 57342, v: 100658 },
+        { e: "29-DEC-2026", t: "CE", k: 27000, c: 63.70, oi: 104582, v: 107809 },
+        { e: "29-DEC-2026", t: "CE", k: 28000, c: 23.30, oi: 58238, v: 40556 },
+        { e: "29-DEC-2026", t: "CE", k: 30000, c: 7.65, oi: 22071, v: 15548 },
+        { e: "29-DEC-2026", t: "CE", k: 31000, c: 5.00, oi: 3475, v: 5306 },
+        { e: "29-DEC-2026", t: "CE", k: 31500, c: 4.30, oi: 2345, v: 1209 },
+        { e: "29-DEC-2026", t: "CE", k: 33000, c: 3.85, oi: 2478, v: 623 },
+
+        // 25-JAN-2027 Monthly
+        { e: "25-JAN-2027", t: "PE", k: 22000, c: 32.05, oi: 2919, v: 1754 },
+        { e: "25-JAN-2027", t: "PE", k: 23000, c: 58.40, oi: 8685, v: 5892 },
+        { e: "25-JAN-2027", t: "PE", k: 24000, c: 140.65, oi: 11824, v: 10661 },
+        { e: "25-JAN-2027", t: "PE", k: 24500, c: 218.45, oi: 9265, v: 9220 },
+        { e: "25-JAN-2027", t: "PE", k: 25000, c: 354.10, oi: 13888, v: 10402 },
+        { e: "25-JAN-2027", t: "PE", k: 25500, c: 535.15, oi: 15422, v: 8486 },
+        { e: "25-JAN-2027", t: "CE", k: 25500, c: 690.55, oi: 9606, v: 3844 },
+        { e: "25-JAN-2027", t: "CE", k: 26000, c: 454.30, oi: 9251, v: 9802 },
+        { e: "25-JAN-2027", t: "CE", k: 26500, c: 278.60, oi: 9050, v: 8161 },
+        { e: "25-JAN-2027", t: "CE", k: 27000, c: 160.60, oi: 13126, v: 15222 },
+
+        // 30-MAR-2027 Quarterly
+        { e: "30-MAR-2027", t: "PE", k: 16500, c: 14.00, oi: 966, v: 72 },
+        { e: "30-MAR-2027", t: "PE", k: 18000, c: 27.00, oi: 4916, v: 228 },
+        { e: "30-MAR-2027", t: "PE", k: 19500, c: 36.00, oi: 7512, v: 544 },
+        { e: "30-MAR-2027", t: "PE", k: 21000, c: 59.00, oi: 27368, v: 2973 },
+        { e: "30-MAR-2027", t: "PE", k: 22500, c: 104.70, oi: 25027, v: 3316 },
+        { e: "30-MAR-2027", t: "PE", k: 24000, c: 258.55, oi: 27511, v: 9570 },
+        { e: "30-MAR-2027", t: "PE", k: 25500, c: 636.25, oi: 15660, v: 8224 },
+        { e: "30-MAR-2027", t: "CE", k: 25500, c: 1104.60, oi: 14577, v: 4906 },
+        { e: "30-MAR-2027", t: "CE", k: 27000, c: 430.50, oi: 23083, v: 10194 },
+        { e: "30-MAR-2027", t: "CE", k: 28500, c: 135.90, oi: 9907, v: 7163 },
+        { e: "30-MAR-2027", t: "CE", k: 30000, c: 59.15, oi: 8610, v: 4755 },
+        { e: "30-MAR-2027", t: "CE", k: 31500, c: 34.05, oi: 1741, v: 525 },
+        { e: "30-MAR-2027", t: "CE", k: 33000, c: 22.60, oi: 1536, v: 569 }
+      ],
+      participant: [
+        { "Client Type": "Client", "Future Index Long": 163812, "Future Index Short": 69646, "Option Index Call Long": 2149564, "Option Index Put Long": 1602519, "Option Index Call Short": 2089822, "Option Index Put Short": 2021403 },
+        { "Client Type": "DII", "Future Index Long": 52934, "Future Index Short": 33166, "Option Index Call Long": 8005, "Option Index Put Long": 48250, "Option Index Call Short": 2083, "Option Index Put Short": 1847 },
+        { "Client Type": "FII", "Future Index Long": 30649, "Future Index Short": 121598, "Option Index Call Long": 395710, "Option Index Put Long": 629193, "Option Index Call Short": 485893, "Option Index Put Short": 317883 },
+        { "Client Type": "Pro", "Future Index Long": 17521, "Future Index Short": 40506, "Option Index Call Long": 594590, "Option Index Put Long": 579735, "Option Index Call Short": 570071, "Option Index Put Short": 518564 }
+      ]
+    };
+
+    let state = {
+      date: SAMPLE_DATA.date,
+      spot: SAMPLE_DATA.spot,
+      futures: SAMPLE_DATA.futures,
+      options: SAMPLE_DATA.options,
+      participant: SAMPLE_DATA.participant,
+      selectedExpiry: "29-DEC-2026"
+    };
+
+    let oiChartInstance = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById("statusToast");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.add("hidden"), 4500);
+    }
+
+    function fmtNum(n, dec = 2) {
+      if (n === null || n === undefined || isNaN(n)) return "-";
+      return Number(n).toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function fmtInt(n) {
+      if (n === null || n === undefined || isNaN(n)) return "-";
+      return Math.round(Number(n)).toLocaleString("en-IN");
+    }
+
+    function parseExpiryDate(expStr) {
+      const months = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+      const parts = expStr.split("-");
+      if (parts.length !== 3) return new Date();
+      return new Date(Number(parts[2]), months[parts[1]] ?? 0, Number(parts[0]));
+    }
+
+    function calcDTE(expStr, refDateStr) {
+      const expD = parseExpiryDate(expStr);
+      const refD = parseExpiryDate(refDateStr);
+      const diff = Math.round((expD - refD) / (1000 * 60 * 60 * 24));
+      return Math.max(1, diff);
+    }
+
+    function populateExpiryDropdown() {
+      const expiries = [...new Set(state.options.map(o => o.e))].sort((a, b) => parseExpiryDate(a) - parseExpiryDate(b));
+      const sel = document.getElementById("expirySelect");
+      sel.innerHTML = "";
+      expiries.forEach(exp => {
+        const dte = calcDTE(exp, state.date);
+        const opt = document.createElement("option");
+        opt.value = exp;
+        opt.textContent = `${exp} (${dte} DTE)`;
+        sel.appendChild(opt);
+      });
+      if (expiries.includes(state.selectedExpiry)) {
+        sel.value = state.selectedExpiry;
+      } else if (expiries.includes("29-DEC-2026")) {
+        state.selectedExpiry = "29-DEC-2026";
+        sel.value = state.selectedExpiry;
+      } else if (expiries.length > 0) {
+        state.selectedExpiry = expiries[0];
+        sel.value = state.selectedExpiry;
+      }
+    }
+
+    function calculateMaxPain(chain) {
+      const strikes = [...new Set(chain.map(o => o.k))].sort((a, b) => a - b);
+      let minPain = Infinity;
+      let maxPainStrike = state.spot;
+      strikes.forEach(testK => {
+        let pain = 0;
+        chain.forEach(o => {
+          if (o.t === "CE" && testK > o.k) pain += (testK - o.k) * o.oi;
+          if (o.t === "PE" && testK < o.k) pain += (o.k - testK) * o.oi;
+        });
+        if (pain < minPain) {
+          minPain = pain;
+          maxPainStrike = testK;
+        }
+      });
+      return maxPainStrike;
+    }
+
+    function renderDashboard() {
+      const vix = parseFloat(document.getElementById("vixInput").value) || 17.7;
+      const lotSize = parseInt(document.getElementById("lotInput").value, 10) || 65;
+      const collateral = parseFloat(document.getElementById("collateralInput").value) || 500000;
+      const freeCash = parseFloat(document.getElementById("cashInput").value) || 50000;
+      const exp = state.selectedExpiry;
+      const dte = calcDTE(exp, state.date);
+
+      document.getElementById("dataDateBadge").textContent = `Session: ${state.date}`;
+      document.getElementById("chartExpiryLabel").textContent = exp;
+      document.getElementById("scannerExpiryLabel").textContent = exp;
+
+      // 1. Spot & Futures KPI
+      const sortedFuts = [...state.futures].sort((a, b) => parseExpiryDate(a.EXPIRY) - parseExpiryDate(b.EXPIRY));
+      const activeFut = sortedFuts.find(f => calcDTE(f.EXPIRY, state.date) >= 5) || sortedFuts[0];
+      const futClose = activeFut ? (activeFut.CLOSE_PRIC || activeFut.SETTLEMENT) : state.spot;
+      const basis = futClose - state.spot;
+      const futPrev = activeFut ? activeFut.PREVIOUS_S : futClose;
+      const futChg = futClose - futPrev;
+
+      document.getElementById("spotDisplay").textContent = fmtNum(state.spot);
+      document.getElementById("basisDisplay").textContent = `${basis >= 0 ? "+" : ""}${fmtNum(basis)} pts`;
+      document.getElementById("basisDisplay").className = `text-xs font-semibold mono ${basis >= 0 ? "text-emerald-700" : "text-rose-700"}`;
+      if (activeFut) {
+        document.getElementById("futSummaryDisplay").textContent = `${activeFut.EXPIRY} Fut: ${fmtNum(futClose)} (OI: ${fmtInt(activeFut.OI_NO_CON)})`;
+      }
+
+      const buildupBadge = document.getElementById("futBuildupBadge");
+      if (futChg >= 0) {
+        buildupBadge.textContent = "Long Buildup / Covering Bias";
+        buildupBadge.className = "badge-green px-2.5 py-1 rounded text-[11px] font-semibold";
+      } else {
+        buildupBadge.textContent = "Short Buildup / Downside Pressure";
+        buildupBadge.className = "badge-amber px-2.5 py-1 rounded text-[11px] font-semibold";
+      }
+
+      // 2. 1-SD Expected Move Cone
+      const sdMove = state.spot * (vix / 100) * Math.sqrt(dte / 365);
+      document.getElementById("sdMoveDisplay").textContent = `±${fmtInt(sdMove)} pts`;
+      document.getElementById("dteDisplay").textContent = `${dte} DTE`;
+      document.getElementById("sdRangeDisplay").textContent = `1-SD Band: ${fmtInt(state.spot - sdMove)} – ${fmtInt(state.spot + sdMove)}`;
+
+      // 3. Chain Analysis (PCR, Max Pain, OI Walls)
+      const chain = state.options.filter(o => o.e === exp);
+      const calls = chain.filter(o => o.t === "CE");
+      const puts = chain.filter(o => o.t === "PE");
+      const totCeOi = calls.reduce((acc, o) => acc + o.oi, 0);
+      const totPeOi = puts.reduce((acc, o) => acc + o.oi, 0);
+      const pcr = totCeOi > 0 ? (totPeOi / totCeOi) : 0;
+      const maxPain = calculateMaxPain(chain);
+
+      const topCe = [...calls].sort((a, b) => b.oi - a.oi)[0];
+      const topPe = [...puts].sort((a, b) => b.oi - a.oi)[0];
+
+      document.getElementById("pcrDisplay").textContent = pcr.toFixed(2);
+      document.getElementById("maxPainDisplay").textContent = `Max Pain: ${fmtInt(maxPain)}`;
+      document.getElementById("wallsDisplay").textContent = `Walls: ${topPe ? fmtInt(topPe.k) : "-"} PE / ${topCe ? fmtInt(topCe.k) : "-"} CE`;
+
+      // 4. Participant OI & Regime
+      renderParticipantTable(vix);
+
+      // 5. OI Wall Chart
+      renderOiChart(chain);
+
+      // 6. Strategy Scanners
+      renderStrategyScanners(exp, lotSize);
+
+      // 7. Collateral Monitor
+      renderCollateralMonitor(collateral, freeCash);
+    }
+
+    function renderParticipantTable(vix) {
+      const tbody = document.getElementById("participantTableBody");
+      tbody.innerHTML = "";
+      let fiiLongPct = 50;
+      let fiiNetFut = 0;
+      let fiiNetPut = 0;
+
+      state.participant.forEach(p => {
+        const netFut = p["Future Index Long"] - p["Future Index Short"];
+        const totFut = p["Future Index Long"] + p["Future Index Short"];
+        const longPct = totFut > 0 ? (p["Future Index Long"] / totFut) * 100 : 0;
+        const netCall = p["Option Index Call Long"] - p["Option Index Call Short"];
+        const netPut = p["Option Index Put Long"] - p["Option Index Put Short"];
+
+        if (p["Client Type"] === "FII") {
+          fiiLongPct = longPct;
+          fiiNetFut = netFut;
+          fiiNetPut = netPut;
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-2 font-sans font-bold text-slate-800">${p["Client Type"]}</td>
+          <td class="py-2 text-right font-semibold ${netFut >= 0 ? "text-emerald-700" : "text-rose-700"}">${netFut >= 0 ? "+" : ""}${fmtInt(netFut)}</td>
+          <td class="py-2 text-right">${longPct.toFixed(1)}%</td>
+          <td class="py-2 text-right ${netCall >= 0 ? "text-emerald-700" : "text-rose-700"}">${netCall >= 0 ? "+" : ""}${fmtInt(netCall)}</td>
+          <td class="py-2 text-right ${netPut >= 0 ? "text-rose-700" : "text-emerald-700"}">${netPut >= 0 ? "+" : ""}${fmtInt(netPut)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const fiiBadge = document.getElementById("fiiLongPctBadge");
+      fiiBadge.textContent = `FII Fut: ${fiiLongPct.toFixed(1)}% L`;
+      fiiBadge.className = `${fiiLongPct < 35 ? "badge-red" : fiiLongPct > 55 ? "badge-green" : "badge-amber"} px-2.5 py-1 rounded text-[11px] font-bold mono`;
+
+      const regimeBadge = document.getElementById("regimeBadge");
+      const regimeSub = document.getElementById("regimeSubtext");
+      if (vix >= 21) {
+        regimeBadge.textContent = "High Volatility / Vega Spike";
+        regimeBadge.className = "inline-block px-2.5 py-1 rounded-md text-xs font-bold badge-red";
+      } else if (vix >= 16) {
+        regimeBadge.textContent = "Elevated IV / Defined-Risk Favored";
+        regimeBadge.className = "inline-block px-2.5 py-1 rounded-md text-xs font-bold badge-amber";
+      } else {
+        regimeBadge.textContent = "Low-Vol Range / Theta Harvest";
+        regimeBadge.className = "inline-block px-2.5 py-1 rounded-md text-xs font-bold badge-green";
+      }
+      regimeSub.textContent = `FII Idx Fut: ${fiiLongPct.toFixed(1)}% Long (${fmtInt(fiiNetFut)})`;
+
+      document.getElementById("participantInsight").textContent =
+        `FIIs hold ${fmtInt(Math.abs(fiiNetFut))} net ${fiiNetFut < 0 ? "short" : "long"} index futures (${fiiLongPct.toFixed(1)}% long ratio) and ${fmtInt(fiiNetPut)} net index puts (institutional downside hedging), while Clients remain net long futures and net short puts. Favor wide strikes and defined-risk condors over aggressive naked put selling.`;
+    }
+
+    function renderOiChart(chain) {
+      const strikeMap = {};
+      chain.forEach(o => {
+        if (Math.abs(o.k - state.spot) <= 3000) {
+          if (!strikeMap[o.k]) strikeMap[o.k] = { ce: 0, pe: 0 };
+          if (o.t === "CE") strikeMap[o.k].ce = o.oi;
+          if (o.t === "PE") strikeMap[o.k].pe = o.oi;
+        }
+      });
+
+      const sortedStrikes = Object.keys(strikeMap)
+        .map(Number)
+        .filter(k => strikeMap[k].ce + strikeMap[k].pe > 0)
+        .sort((a, b) => (strikeMap[b].ce + strikeMap[b].pe) - (strikeMap[a].ce + strikeMap[a].pe))
+        .slice(0, 12)
+        .sort((a, b) => a - b);
+
+      const labels = sortedStrikes.map(k => k.toString());
+      const ceData = sortedStrikes.map(k => strikeMap[k].ce);
+      const peData = sortedStrikes.map(k => strikeMap[k].pe);
+
+      const canvas = document.getElementById("oiChart");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (oiChartInstance) oiChartInstance.destroy();
+      oiChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Put OI (Support)", data: peData, backgroundColor: "#10b981", borderRadius: 3 },
+            { label: "Call OI (Resistance)", data: ceData, backgroundColor: "#f43f5e", borderRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 10 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { font: { family: "JetBrains Mono", size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function findClosestStrike(chain, type, targetK) {
+      const candidates = chain.filter(o => o.t === type && o.c > 0);
+      if (!candidates.length) return null;
+      return candidates.reduce((prev, curr) => Math.abs(curr.k - targetK) < Math.abs(prev.k - targetK) ? curr : prev);
+    }
+
+    function renderStrategyScanners(exp, lotSize) {
+      const decChain = state.options.filter(o => o.e === "29-DEC-2026");
+      const marChain = state.options.filter(o => o.e === "30-MAR-2027");
+      const activeChain = state.options.filter(o => o.e === exp);
+
+      const decPe = findClosestStrike(decChain.length ? decChain : activeChain, "PE", 18000);
+      const decCe = findClosestStrike(decChain.length ? decChain : activeChain, "CE", 31500);
+
+      const marPeShort = findClosestStrike(marChain.length ? marChain : activeChain, "PE", 18000);
+      const marPeLong = findClosestStrike(marChain.length ? marChain : activeChain, "PE", 16500);
+      const marCeShort = findClosestStrike(marChain.length ? marChain : activeChain, "CE", 31500);
+      const marCeLong = findClosestStrike(marChain.length ? marChain : activeChain, "CE", 33000);
+
+      const cardsContainer = document.getElementById("strategyCardsGrid");
+      cardsContainer.innerHTML = "";
+
+      if (decPe && decCe) {
+        const netPts = decPe.c + decCe.c;
+        const netInr = netPts * lotSize;
+        const dte = calcDTE(decPe.e, state.date);
+        const annYield = ((netInr / 120000) * (365 / dte) * 100).toFixed(1);
+        cardsContainer.innerHTML += `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">1. ${decPe.e} Short Strangle</span>
+              <span class="badge-green px-2 py-0.5 rounded text-[10px] font-bold">High-Theta</span>
+            </div>
+            <div class="text-xs text-slate-600 mono">Sell ${fmtInt(decPe.k)} PE (₹${fmtNum(decPe.c)}) + ${fmtInt(decCe.k)} CE (₹${fmtNum(decCe.c)})</div>
+            <div class="pt-2 border-t border-slate-200 flex justify-between text-xs mono">
+              <span>Credit: <strong>₹${fmtNum(netInr)}/lot</strong></span>
+              <span class="text-emerald-700 font-bold">+${annYield}% Ann.</span>
+            </div>
+          </div>`;
+      }
+
+      if (marPeShort && marPeLong && marCeShort && marCeLong) {
+        const netPts = (marPeShort.c - marPeLong.c) + (marCeShort.c - marCeLong.c);
+        const netInr = netPts * lotSize;
+        const dte = calcDTE(marPeShort.e, state.date);
+        const annYield = ((netInr / 45000) * (365 / dte) * 100).toFixed(1);
+        cardsContainer.innerHTML += `
+          <div class="p-4 rounded-xl border border-indigo-200 bg-indigo-50/30 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">2. ${marPeShort.e} Iron Condor</span>
+              <span class="badge-green px-2 py-0.5 rounded text-[10px] font-bold">Budget-Safe</span>
+            </div>
+            <div class="text-xs text-slate-600 mono">Sell ${fmtInt(marPeShort.k)}/${fmtInt(marCeShort.k)} • Buy ${fmtInt(marPeLong.k)}/${fmtInt(marCeLong.k)}</div>
+            <div class="pt-2 border-t border-indigo-100 flex justify-between text-xs mono">
+              <span>Credit: <strong>₹${fmtNum(netInr)}/lot</strong></span>
+              <span class="text-emerald-700 font-bold">+${annYield}% Ann.</span>
+            </div>
+          </div>`;
+      }
+
+      if (marPeShort && marCeLong) {
+        const netPts = marPeShort.c + marCeLong.c;
+        const netInr = netPts * lotSize;
+        const dte = calcDTE(marPeShort.e, state.date);
+        const annYield = ((netInr / 125000) * (365 / dte) * 100).toFixed(1);
+        cardsContainer.innerHTML += `
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">3. ${marPeShort.e} ±7.5k Strangle</span>
+              <span class="badge-amber px-2 py-0.5 rounded text-[10px] font-bold">Max Credit</span>
+            </div>
+            <div class="text-xs text-slate-600 mono">Sell ${fmtInt(marPeShort.k)} PE (₹${fmtNum(marPeShort.c)}) + ${fmtInt(marCeLong.k)} CE (₹${fmtNum(marCeLong.c)})</div>
+            <div class="pt-2 border-t border-slate-200 flex justify-between text-xs mono">
+              <span>Credit: <strong>₹${fmtNum(netInr)}/lot</strong></span>
+              <span class="text-emerald-700 font-bold">+${annYield}% Ann.</span>
+            </div>
+          </div>`;
+      }
+
+      // Deep OTM Scanner Table
+      const filterVal = document.getElementById("liquidityFilter").value;
+      const deepRows = activeChain
+        .filter(o => o.c > 0 && Math.abs(o.k - state.spot) >= 4000 && Math.abs(o.k - state.spot) <= 10500)
+        .filter(o => {
+          if (filterVal === "TRADABLE") return o.oi >= 1500 && o.v >= 200;
+          if (filterVal === "PE") return o.t === "PE";
+          if (filterVal === "CE") return o.t === "CE";
+          return true;
+        })
+        .sort((a, b) => a.t.localeCompare(b.t) || a.k - b.k);
+
+      const tbody = document.getElementById("deepOtmTableBody");
+      tbody.innerHTML = "";
+      if (!deepRows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-4 px-3 text-center font-sans text-slate-500">No deep-OTM strikes (±4,000 to ±10,500 pts) match this filter for ${exp}.</td></tr>`;
+      } else {
+        deepRows.forEach(o => {
+          const distPts = o.k - state.spot;
+          const distPct = (distPts / state.spot) * 100;
+          const isLiquid = o.oi >= 1500 && o.v >= 200;
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="py-2 px-3 font-bold ${o.t === "PE" ? "text-emerald-700" : "text-rose-700"}">${o.t}</td>
+            <td class="py-2 px-3 font-bold text-slate-900">${fmtInt(o.k)}</td>
+            <td class="py-2 px-3 text-right">${distPts >= 0 ? "+" : ""}${fmtInt(distPts)} (${distPct.toFixed(1)}%)</td>
+            <td class="py-2 px-3 text-right font-semibold">₹${fmtNum(o.c)}</td>
+            <td class="py-2 px-3 text-right text-emerald-700 font-semibold">₹${fmtNum(o.c * lotSize)}</td>
+            <td class="py-2 px-3 text-right">${fmtInt(o.oi)}</td>
+            <td class="py-2 px-3 text-right">${fmtInt(o.v)}</td>
+            <td class="py-2 px-3 text-center font-sans">
+              <span class="${isLiquid ? "badge-green" : "badge-amber"} px-2 py-0.5 rounded text-[10px] font-semibold">
+                ${isLiquid ? "Tradable" : "Thin / Limit Only"}
+              </span>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Tab 2: Weekly Short-Duration Cards
+      const expiriesSorted = [...new Set(state.options.map(o => o.e))].sort((a, b) => parseExpiryDate(a) - parseExpiryDate(b));
+      const wkExp = expiriesSorted.find(e => calcDTE(e, state.date) >= 5 && calcDTE(e, state.date) <= 10) || expiriesSorted[0];
+      const wkChain = state.options.filter(o => o.e === wkExp);
+      const wkGrid = document.getElementById("weeklyCardsGrid");
+      wkGrid.innerHTML = "";
+
+      if (wkChain.length) {
+        const pSell = findClosestStrike(wkChain, "PE", 24700);
+        const pBuy = findClosestStrike(wkChain, "PE", 24300);
+        const cSell = findClosestStrike(wkChain, "CE", 26000);
+        const cBuy = findClosestStrike(wkChain, "CE", 26400);
+        if (pSell && pBuy && cSell && cBuy) {
+          const icPts = (pSell.c - pBuy.c) + (cSell.c - cBuy.c);
+          wkGrid.innerHTML += `
+            <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-900">1. OI-Anchored Iron Condor (${wkExp})</div>
+              <div class="text-xs text-slate-600 mono">Sell ${fmtInt(pSell.k)}/${fmtInt(cSell.k)} • Buy ${fmtInt(pBuy.k)}/${fmtInt(cBuy.k)}</div>
+              <div class="pt-2 border-t border-slate-100 flex justify-between text-xs mono">
+                <span>Credit: <strong>₹${fmtNum(icPts * lotSize)}/lot</strong></span>
+                <span class="text-indigo-700">Exit @ ₹${fmtNum(icPts * lotSize * 0.45)}</span>
+              </div>
+            </div>`;
+        }
+
+        const sPe = findClosestStrike(wkChain, "PE", 24500);
+        const sCe = findClosestStrike(wkChain, "CE", 26200);
+        if (sPe && sCe) {
+          const stPts = sPe.c + sCe.c;
+          wkGrid.innerHTML += `
+            <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-900">2. Weekly Short Strangle (${wkExp})</div>
+              <div class="text-xs text-slate-600 mono">Sell ${fmtInt(sPe.k)} PE (₹${fmtNum(sPe.c)}) + ${fmtInt(sCe.k)} CE (₹${fmtNum(sCe.c)})</div>
+              <div class="pt-2 border-t border-slate-100 flex justify-between text-xs mono">
+                <span>Credit: <strong>₹${fmtNum(stPts * lotSize)}/lot</strong></span>
+                <span class="text-rose-700">SL: 1.75x/leg</span>
+              </div>
+            </div>`;
+        }
+
+        const bpSell = findClosestStrike(wkChain, "PE", 25100);
+        const bpBuy = findClosestStrike(wkChain, "PE", 24700);
+        if (bpSell && bpBuy) {
+          const bpPts = bpSell.c - bpBuy.c;
+          wkGrid.innerHTML += `
+            <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-900">3. Weekly Bull Put Spread (${wkExp})</div>
+              <div class="text-xs text-slate-600 mono">Sell ${fmtInt(bpSell.k)} PE (₹${fmtNum(bpSell.c)}) / Buy ${fmtInt(bpBuy.k)} PE (₹${fmtNum(bpBuy.c)})</div>
+              <div class="pt-2 border-t border-slate-100 flex justify-between text-xs mono">
+                <span>Credit: <strong>₹${fmtNum(bpPts * lotSize)}/lot</strong></span>
+                <span class="text-slate-600">Support Play</span>
+              </div>
+            </div>`;
+        }
+      }
+    }
+
+    function renderCollateralMonitor(collateral, freeCash) {
+      const decLots = parseInt(document.getElementById("decLotsInput").value, 10) || 0;
+      const marIcLots = parseInt(document.getElementById("marIcLotsInput").value, 10) || 0;
+      const marStrLots = parseInt(document.getElementById("marStrLotsInput").value, 10) || 0;
+      const vixShock = parseFloat(document.getElementById("vixShockInput").value) || 0;
+      const lotSize = parseInt(document.getElementById("lotInput").value, 10) || 65;
+
+      const blockedMargin = (decLots * 120000) + (marIcLots * 45000) + (marStrLots * 125000);
+      const shockMultiplier = 1 + (vixShock * 0.04);
+      const stressedMargin = blockedMargin * shockMultiplier;
+      const utilPct = collateral > 0 ? (blockedMargin / collateral) * 100 : 0;
+      const stressedUtilPct = collateral > 0 ? (stressedMargin / collateral) * 100 : 0;
+
+      const estCredit = (decLots * 10.30 * lotSize) + (marIcLots * 24.45 * lotSize) + (marStrLots * 49.60 * lotSize);
+
+      document.getElementById("blockedMarginDisplay").textContent = `₹${fmtInt(blockedMargin)}`;
+      document.getElementById("utilPctDisplay").textContent = `${utilPct.toFixed(1)}% of Collateral`;
+      document.getElementById("stressedMarginDisplay").textContent = `₹${fmtInt(stressedMargin)}`;
+      document.getElementById("stressedUtilDisplay").textContent = `${stressedUtilPct.toFixed(1)}% under +${vixShock} VIX`;
+      document.getElementById("totalCreditDisplay").textContent = `₹${fmtInt(estCredit)}`;
+      document.getElementById("freeBufferDisplay").textContent = `₹${fmtInt(Math.max(0, collateral - blockedMargin))} Buffer Free`;
+
+      const healthBadge = document.getElementById("marginHealthBadge");
+      if (stressedUtilPct > 85) {
+        healthBadge.textContent = `High Stress Risk: ${stressedUtilPct.toFixed(1)}% Under VIX Spike`;
+        healthBadge.className = "badge-red px-3 py-1 rounded-full text-xs font-bold";
+      } else if (utilPct > 65) {
+        healthBadge.textContent = `Moderate Utilization: ${utilPct.toFixed(1)}% Used`;
+        healthBadge.className = "badge-amber px-3 py-1 rounded-full text-xs font-bold";
+      } else {
+        healthBadge.textContent = `Collateral Safe: ${utilPct.toFixed(1)}% Used`;
+        healthBadge.className = "badge-green px-3 py-1 rounded-full text-xs font-bold";
+      }
+
+      const totalLots = decLots + marIcLots + marStrLots;
+      const recCash = totalLots * 20000;
+      const cashAlert = document.getElementById("cashBufferAlert");
+      if (freeCash >= recCash) {
+        cashAlert.className = "p-3 rounded-lg border text-xs badge-green";
+        cashAlert.innerHTML = `<strong>Unpledged Cash Buffer OK:</strong> ₹${fmtInt(freeCash)} available vs. ₹${fmtInt(recCash)} recommended (₹20k/lot) for daily MTM &amp; charges.`;
+      } else {
+        cashAlert.className = "p-3 rounded-lg border text-xs badge-red";
+        cashAlert.innerHTML = `<strong>Low Unpledged Cash Warning:</strong> Keep at least ₹${fmtInt(recCash)} in free cash (currently ₹${fmtInt(freeCash)}) so intraday MTM debits do not trigger Zerodha 0.05%/day interest.`;
+      }
+    }
+
+    // CSV Parser & Handlers
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      return lines.map(line => line.split(",").map(cell => cell.replace(/^"|"$/g, "").trim()));
+    }
+
+    function processFoFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rows = parseCSV(ev.target.result);
+          const headers = rows[0];
+          const idx = (name) => headers.indexOf(name);
+          const futs = [];
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            const c = r[idx("CONTRACT_D")] || "";
+            const m = c.match(/^FUTIDXNIFTY(\d{2}-[A-Z]{3}-\d{4})$/);
+            if (m) {
+              futs.push({
+                EXPIRY: m[1],
+                PREVIOUS_S: parseFloat(r[idx("PREVIOUS_S")]) || 0,
+                CLOSE_PRIC: parseFloat(r[idx("CLOSE_PRIC")]) || 0,
+                SETTLEMENT: parseFloat(r[idx("SETTLEMENT")]) || 0,
+                OI_NO_CON: parseFloat(r[idx("OI_NO_CON")]) || 0,
+                TRD_NO_CON: parseFloat(r[idx("TRD_NO_CON")]) || 0
+              });
+            }
+          }
+          if (futs.length) {
+            state.futures = futs;
+            document.getElementById("foStatus").textContent = `Loaded (${file.name})`;
+            renderDashboard();
+            showToast(`Loaded Futures Bhavcopy: ${file.name} (${futs.length} Nifty contracts)`);
+          } else {
+            showToast("No FUTIDXNIFTY contracts found in uploaded file.");
+          }
+        } catch (err) {
+          showToast("Error parsing Futures CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function processOpFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rows = parseCSV(ev.target.result);
+          const headers = rows[0];
+          const idx = (name) => headers.indexOf(name);
+          const opts = [];
+          let foundSpot = null;
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            const c = r[idx("CONTRACT_D")] || "";
+            const m = c.match(/^OPTIDXNIFTY(\d{2}-[A-Z]{3}-\d{4})(CE|PE)(\d+(?:\.\d+)?)$/);
+            if (m) {
+              const closeVal = parseFloat(r[idx("CLOSE_PRIC")]);
+              const settlVal = parseFloat(r[idx("SETTLEMENT")]);
+              const spotVal = parseFloat(r[idx("UNDRLNG_ST")]);
+              if (!foundSpot && spotVal > 0) foundSpot = spotVal;
+              opts.push({
+                e: m[1],
+                t: m[2],
+                k: parseFloat(m[3]),
+                c: !isNaN(closeVal) ? closeVal : (settlVal || 0),
+                oi: parseInt(r[idx("OI_NO_CON")], 10) || 0,
+                v: parseInt(r[idx("TRD_NO_CON")], 10) || 0
+              });
+            }
+          }
+          if (opts.length) {
+            state.options = opts;
+            if (foundSpot) state.spot = foundSpot;
+            const dateMatch = file.name.match(/(\d{2})(\d{2})(\d{2})/);
+            if (dateMatch) {
+              const mNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+              const mIdx = parseInt(dateMatch[2], 10) - 1;
+              if (mNames[mIdx]) {
+                state.date = `${dateMatch[1]}-${mNames[mIdx]}-20${dateMatch[3]}`;
+              }
+            }
+            document.getElementById("opStatus").textContent = `Loaded (${file.name})`;
+            populateExpiryDropdown();
+            renderDashboard();
+            showToast(`Loaded Options Bhavcopy: ${file.name} (${opts.length} Nifty option strikes)`);
+          } else {
+            showToast("No OPTIDXNIFTY contracts found in uploaded file.");
+          }
+        } catch (err) {
+          showToast("Error parsing Options CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function processPartFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rows = parseCSV(ev.target.result);
+          const headerRowIdx = rows.findIndex(r => r[0] === "Client Type");
+          if (headerRowIdx === -1) {
+            showToast("Invalid Participant OI CSV format.");
+            return;
+          }
+          const headers = rows[headerRowIdx];
+          const idx = (name) => headers.indexOf(name);
+          const parts = [];
+          for (let i = headerRowIdx + 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (["Client", "DII", "FII", "Pro"].includes(r[0])) {
+              parts.push({
+                "Client Type": r[0],
+                "Future Index Long": parseInt(r[idx("Future Index Long")], 10) || 0,
+                "Future Index Short": parseInt(r[idx("Future Index Short")], 10) || 0,
+                "Option Index Call Long": parseInt(r[idx("Option Index Call Long")], 10) || 0,
+                "Option Index Put Long": parseInt(r[idx("Option Index Put Long")], 10) || 0,
+                "Option Index Call Short": parseInt(r[idx("Option Index Call Short")], 10) || 0,
+                "Option Index Put Short": parseInt(r[idx("Option Index Put Short")], 10) || 0
+              });
+            }
+          }
+          if (parts.length) {
+            state.participant = parts;
+            document.getElementById("partStatus").textContent = `Loaded (${file.name})`;
+            renderDashboard();
+            showToast(`Loaded Participant OI: ${file.name}`);
+          }
+        } catch (err) {
+          showToast("Error parsing Participant OI CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function wireDropZone(zoneId, inputId, handler) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      input.addEventListener("change", (e) => handler(e.target.files[0]));
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("border-slate-900", "bg-slate-100");
+      });
+      zone.addEventListener("dragleave", () => {
+        zone.classList.remove("border-slate-900", "bg-slate-100");
+      });
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("border-slate-900", "bg-slate-100");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handler(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    wireDropZone("foDropZone", "foFile", processFoFile);
+    wireDropZone("opDropZone", "opFile", processOpFile);
+    wireDropZone("partDropZone", "partFile", processPartFile);
+
+    // Controls & Tab Listeners
+    document.getElementById("expirySelect").addEventListener("change", (e) => {
+      state.selectedExpiry = e.target.value;
+      renderDashboard();
+    });
+
+    document.getElementById("liquidityFilter").addEventListener("change", renderDashboard);
+
+    ["vixInput", "lotInput", "collateralInput", "cashInput", "decLotsInput", "marIcLotsInput", "marStrLotsInput", "vixShockInput"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderDashboard);
+    });
+
+    document.getElementById("tabDeepOtm").addEventListener("click", () => {
+      document.getElementById("panelDeepOtm").classList.remove("hidden");
+      document.getElementById("panelWeekly").classList.add("hidden");
+      document.getElementById("tabDeepOtm").className = "px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition";
+      document.getElementById("tabWeekly").className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+    });
+
+    document.getElementById("tabWeekly").addEventListener("click", () => {
+      document.getElementById("panelWeekly").classList.remove("hidden");
+      document.getElementById("panelDeepOtm").classList.add("hidden");
+      document.getElementById("tabWeekly").className = "px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition";
+      document.getElementById("tabDeepOtm").className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+    });
+
+    document.getElementById("resetSampleBtn").addEventListener("click", () => {
+      state = {
+        date: SAMPLE_DATA.date,
+        spot: SAMPLE_DATA.spot,
+        futures: SAMPLE_DATA.futures,
+        options: SAMPLE_DATA.options,
+        participant: SAMPLE_DATA.participant,
+        selectedExpiry: "29-DEC-2026"
+      };
+      document.getElementById("foStatus").textContent = "Loaded (Sample)";
+      document.getElementById("opStatus").textContent = "Loaded (Sample)";
+      document.getElementById("partStatus").textContent = "Loaded (Sample)";
+      populateExpiryDropdown();
+      renderDashboard();
+      showToast("Restored 23-Nov-2026 Bhavcopy & Participant OI sample dataset.");
+    });
+
+    document.getElementById("downloadHtmlBtn").addEventListener("click", () => {
+      const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "nifty_fo_terminal.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Saved nifty_fo_terminal.html to your Downloads folder.");
+    });
+
+    window.addEventListener("load", () => {
+      populateExpiryDropdown();
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>

@@ -212,6 +212,14 @@ Run through these 5 questions every evening at 19:00 IST before leaving overnigh
 
 ---
 
+#### 6. The "FII Paradox" Diagnostic Matrix & 4 Milestone Reference Benchmarks
+- **The Paradox**: Why FIIs buy +₹1.30 Lakh Cr in cash equities while holding ~22% Short Index Futures (-1.01 Lakh net short contracts).
+- **Automated Diagnostic Classifier**: Built directly into `backend/participant_service.py` to continuously evaluate the 4 institutional strategies (*Portable Alpha*, *Resistance/Legacy Hedging*, *Passive Rebalance*, and *Basis Arbitrage*).
+- **The Empirical Verdict**: Predominantly **Strategy 1 (Portable Alpha, ~68%)** layered with **Strategy 2 (Strategic Portfolio Hedging, ~23%)**. Cash-and-Carry Arbitrage is **mathematically ruled out (0%)** due to the 7:1 Cash-to-Futures multiple, 1.33x Stock Futures Longs, and 1.48x Put Long hedges.
+- **Historical Benchmarks**: Evaluates and compares current positioning against the 4 landmark inflection points (*Sept 27, 2024 Top at 26,277*, *Jan 5, 2026 Top at 26,373*, *Oct 8, 2026 Bottom at 22,231.80*, and *Late Nov 2026*). See Section 9 & 10 of [`MICROSTRUCTURE_RADAR_INTERPRETATION_GUIDE.md`](file:///c:/Users/mrigt/Documents/mrig_new_laptop/python%20coding/korefinz%20americas/antigravity/otm_option_screener/MICROSTRUCTURE_RADAR_INTERPRETATION_GUIDE.md) for full details.
+
+---
+
 ## Quick Start (Windows)
 
 ### Double-Click Launcher

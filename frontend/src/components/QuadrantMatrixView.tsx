@@ -889,7 +889,7 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
             {/* In-Depth Educational Guide (Expanded) */}
             {showEducationalGuide && (
               <div className="pt-2">
-                <ParticipantEducationalGuide theme={theme} />
+                <ParticipantEducationalGuide theme={theme} participantData={participantData} />
               </div>
             )}
           </div>
@@ -900,7 +900,7 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
             </div>
             {showEducationalGuide && (
               <div className="pt-2">
-                <ParticipantEducationalGuide theme={theme} />
+                <ParticipantEducationalGuide theme={theme} participantData={participantData} />
               </div>
             )}
           </div>

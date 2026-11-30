@@ -1912,7 +1912,7 @@ export const MicrostructureRadarView: React.FC<MicrostructureRadarViewProps> = (
             {/* Sub-Tab 4: Smart Money & Institutional Participant Guide */}
             {activeCheatTab === 'participant' && (
               <div className="pt-1">
-                <ParticipantEducationalGuide theme={theme} defaultExpandedSection="fii_ls" />
+                <ParticipantEducationalGuide theme={theme} defaultExpandedSection="fii_paradox" participantData={data?.participant_oi} />
               </div>
             )}
           </div>
