@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { AppStatus, ScreenerResponse, ChartDataResponse, ArchiveRecord, ArchiveResponse, IntelligenceReport, NewStrikesResponse, MicrostructurePayload, MicrostructureRunnerState } from '../types';
+import { AppStatus, ScreenerResponse, ChartDataResponse, ArchiveRecord, ArchiveResponse, IntelligenceReport, NewStrikesResponse, MicrostructurePayload, MicrostructureRunnerState, StrategyTerminalPayload, BestTradesResponse } from '../types';
 
 const client = axios.create({
   baseURL: '/api'
@@ -101,6 +101,21 @@ export const syncParticipantOI = async (): Promise<any> => {
 
 export const getParticipantOI = async (): Promise<any> => {
   const res = await client.get('/microstructure/participant-oi');
+  return res.data;
+};
+
+export const getStrategyTerminal = async (force: boolean = false): Promise<StrategyTerminalPayload> => {
+  const res = await client.get('/strategy-terminal', { params: { force } });
+  return res.data;
+};
+
+export const syncStrategyTerminal = async (): Promise<StrategyTerminalPayload> => {
+  const res = await client.post('/strategy-terminal/sync');
+  return res.data;
+};
+
+export const getBestTrades = async (horizon: string = 'ALL'): Promise<BestTradesResponse> => {
+  const res = await client.get('/best-trades', { params: { horizon } });
   return res.data;
 };
 

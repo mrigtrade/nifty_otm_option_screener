@@ -27,10 +27,12 @@ class ScripMaster:
             df['symbol'] = df['symbol'].str.strip()
             df['token'] = df['token'].str.strip()
             
-            # Filter for NIFTY options
+            # Filter for NIFTY options (deduplicated for safe dict indexing)
             nifty_opts = df[(df['name'] == config.UNDERLYING) & (df['instrumenttype'].isin(['OPTIDX', 'OPTSTK']))]
-            self.scrip_master = nifty_opts.set_index('symbol').to_dict('index')
-            self.token_master = nifty_opts.set_index('token').to_dict('index')
+            nifty_sym_unique = nifty_opts.drop_duplicates(subset=['symbol'], keep='last')
+            nifty_tok_unique = nifty_opts.drop_duplicates(subset=['token'], keep='last')
+            self.scrip_master = nifty_sym_unique.set_index('symbol').to_dict('index')
+            self.token_master = nifty_tok_unique.set_index('token').to_dict('index')
             print(f"[ScripMaster] Loaded {len(self.scrip_master)} NIFTY option instruments into memory.")
         except Exception as e:
             print(f"[ScripMaster] Error loading master_scrip.csv: {e}")

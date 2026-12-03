@@ -507,10 +507,13 @@ export interface FiiParticipantData {
   call_long: number;
   call_short: number;
   net_calls: number;
+  call_ls_ratio?: number;
   put_long: number;
   put_short: number;
   net_puts: number;
+  put_ls_ratio?: number;
   stock_futures_net?: number;
+  stock_futures_ls_ratio?: number;
 }
 
 export interface ProParticipantData {
@@ -597,5 +600,194 @@ export interface MicrostructurePayload {
   runner_state: MicrostructureRunnerState;
   quadrant_analysis?: QuadrantAnalysis;
   participant_oi?: ParticipantAnalysis;
+}
+
+// =========================================================================
+// Strategy & Far-DTE Positional Terminal Types
+// =========================================================================
+
+export interface StrategyTerminalTechnicalsVRP {
+  as_of_date: string;
+  dma20: number;
+  dma50: number;
+  rsi14: number;
+  atr14: number;
+  implied_daily_move: number;
+  vrp_ratio: number;
+  vrp_status: 'SELLER_EDGE' | 'FAIR_VOL' | 'HIGH_REALIZED' | string;
+  vrp_label: string;
+  trend_label: string;
+  trend_tone: string;
+}
+
+export interface StrategySetupLeg {
+  action: 'SELL' | 'BUY';
+  type: 'CE' | 'PE';
+  strike: number;
+  ltp: number;
+  symbol: string;
+  token: string;
+  expiry: string;
+}
+
+export interface RecommendedPositionalSetup {
+  id: string;
+  bucket: 'MONTHLY' | 'FAR_DTE' | string;
+  expiry: string;
+  expiry_label: string;
+  dte: number;
+  title: string;
+  why: string;
+  legs_text: string;
+  legs: StrategySetupLeg[];
+  net_pts: number;
+  est_margin: number;
+  lower_be: number | null;
+  upper_be: number | null;
+  defined_risk: boolean;
+  has_unhedged_calls: boolean;
+  rule: string;
+  pop_pct: number;
+  credit_inr: number;
+  ann_yield_pct: number;
+  stacked_yield_pct: number;
+  edge_score: number;
+  tier: 'S-Tier' | 'A-Tier' | 'B-Tier';
+  regime_status: 'REGIME_ALIGNED' | 'DEFINED_RISK_FAVORED' | 'SQUEEZE_CAUTION' | string;
+  regime_note: string;
+}
+
+export interface TerminalOptionRow {
+  symbol: string;
+  token: string;
+  expiry: string;
+  expiry_label: string;
+  dte: number;
+  option_type: 'CE' | 'PE';
+  strike: number;
+  lot_size: number;
+  ltp: number;
+  oi: number;
+  volume: number;
+  traded_lots: number;
+  dist_pts: number;
+  dist_pct: number;
+  credit_per_lot: number;
+  leg_pop: number;
+  liquidity_status: 'Tradable' | 'Thin / Limit Only' | 'Theoretical' | string;
+  is_theoretical: boolean;
+}
+
+export interface TerminalExpiryMeta {
+  expiry: string;
+  label: string;
+  dte: number;
+  horizon: 'MONTHLY_POS' | 'QUARTERLY_FAR' | 'LEAPS_FAR' | string;
+  pcr: number;
+  max_pain: number;
+  call_wall: number;
+  put_wall: number;
+  sd_move: number;
+  sd_low: number;
+  sd_high: number;
+  contract_count: number;
+}
+
+export interface StrategyTerminalPayload {
+  sync_timestamp: string;
+  data_source: string;
+  spot: number;
+  vix: number;
+  lot_size: number;
+  futures: Array<{
+    symbol: string;
+    token: string;
+    ltp: number;
+    prev_close: number;
+    change_pts: number;
+    basis_pts: number;
+    oi: number;
+    volume: number;
+  }>;
+  technicals_vrp: StrategyTerminalTechnicalsVRP;
+  regime_context: {
+    quad_id: string;
+    quad_label: string;
+    ntsi_score: number;
+    net_gex_cr: number;
+    fii_ls_pct: number;
+    veto_naked_calls: boolean;
+    fii_verdict: string;
+  };
+  participant_oi?: ParticipantAnalysis;
+  expiries: TerminalExpiryMeta[];
+  recommended_monthly: RecommendedPositionalSetup[];
+  recommended_far_dte: RecommendedPositionalSetup[];
+  chains_by_expiry: Record<string, TerminalOptionRow[]>;
+  oi_charts_by_expiry: Record<string, Array<{ strike: number; ce_oi: number; pe_oi: number }>>;
+}
+
+// =========================================================================
+// Engine Top Picks: Best Positional Option Trades Types
+// =========================================================================
+
+export interface BestOptionTrade {
+  symbol: string;
+  token: string;
+  strike: number;
+  expiry: string;
+  expiry_label: string;
+  dte: number;
+  horizon_bucket: 'MONTHLY_POS' | 'QUARTERLY_FAR' | 'LEAPS_FAR' | 'SHORT_TERM' | string;
+  option_type: 'CE' | 'PE';
+  direction: 'BULLISH' | 'BEARISH' | string;
+  score: number;
+  tier: 'S-Tier' | 'A-Tier' | 'B-Tier';
+  ltp: number;
+  otm_pct: number;
+  pop_pct: number;
+  trigger_level: number;
+  proximity: string;
+  dist_trigger_pct: number | null;
+  latest_date: string;
+  age_days: number;
+  timeframes: string[];
+  aligned_patterns: string[];
+  aligned_pattern_labels: string[];
+  signal_count: number;
+  regime_alignment: 'ALIGNED' | 'SHIFTED_SAFE_WING' | 'SQUEEZE_CAUTION' | 'NEUTRAL' | string;
+  score_breakdown: {
+    confluence_pts: number;
+    otm_pop_pts: number;
+    timing_pts: number;
+    regime_pts: number;
+  };
+  reasons: string[];
+  headline_commentary: string;
+}
+
+export interface BestTradesResponse {
+  generated_at: string;
+  scan_time: string;
+  spot: number;
+  vix: number;
+  vrp: StrategyTerminalTechnicalsVRP;
+  regime: {
+    quad_id: string;
+    fii_ls_pct: number;
+    veto_naked_calls: boolean;
+    directive: string;
+  };
+  summary: {
+    total: number;
+    s_tier_count: number;
+    a_tier_count: number;
+    pe_count: number;
+    ce_count: number;
+    positional_count: number;
+    far_dte_count: number;
+    regime_aligned_count: number;
+  };
+  top_trades: BestOptionTrade[];
 }
 

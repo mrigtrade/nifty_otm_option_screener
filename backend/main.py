@@ -654,6 +654,24 @@ def sync_participant_oi():
     """Manually triggers real-time synchronization with NSE archives for the 7:00 PM report."""
     return participant_service.fetch_and_parse_participant_oi(force=True)
 
+from strategy_terminal_service import get_strategy_terminal_data
+from best_trades_engine import evaluate_best_option_trades
+
+@app.get("/api/strategy-terminal")
+def get_strategy_terminal(force: bool = Query(False, description="Force live SmartAPI chain sync")):
+    """Returns Positional Strategy & Far-DTE Terminal (Monthly + Mar/Jun/Dec 2027 LEAPS)."""
+    return get_strategy_terminal_data(force_sync=force)
+
+@app.post("/api/strategy-terminal/sync")
+def sync_strategy_terminal():
+    """Forces fresh SmartAPI batch quote synchronization for all positional & far-dated expiries."""
+    return get_strategy_terminal_data(force_sync=True)
+
+@app.get("/api/best-trades")
+def get_best_trades(horizon: str = Query("ALL", description="ALL, POSITIONAL, MONTHLY_POS, QUARTERLY_FAR, LEAPS_FAR")):
+    """Returns Engine Top Picks (100-point positional option-selling leaderboard)."""
+    return evaluate_best_option_trades(horizon_filter=horizon)
+
 # Auto-sync NSE Participant OI and latest session Microstructure telemetry/charts on startup in background thread
 threading.Thread(target=lambda: ensure_current_session_data(force=False), daemon=True).start()
 

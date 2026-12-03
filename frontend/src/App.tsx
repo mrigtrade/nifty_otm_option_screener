@@ -8,9 +8,11 @@ import { ArchiveView } from './components/ArchiveView';
 import { ReportView } from './components/ReportView';
 import { NewStrikesView } from './components/NewStrikesView';
 import { MicrostructureRadarView } from './components/MicrostructureRadarView';
+import { StrategyTerminalView } from './components/StrategyTerminalView';
+import { BestTradesView } from './components/BestTradesView';
 import { AppStatus, OptionMatch } from './types';
 import { getStatus, getExpiries, runScreener, triggerScanNow, runMicrostructure, getMicrostructureStatus } from './services/api';
-import { Sparkles, Layers, Activity, Radio, Archive, FileText, Zap, Compass } from 'lucide-react';
+import { Sparkles, Layers, Activity, Radio, Archive, FileText, Zap, Compass, Award, Scale } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -229,6 +231,8 @@ export const App: React.FC = () => {
       }`}>
         {[
           { id: 'all', label: 'All OTM Patterns', icon: Layers },
+          { id: 'best-trades', label: 'Best Trades (Engine)', icon: Award },
+          { id: 'strategy-terminal', label: 'Strategy & Far-DTE Terminal', icon: Scale },
           { id: 'microstructure', label: 'Microstructure Radar', icon: Compass },
           { id: 'new-strikes', label: 'New Far Strikes', icon: Zap },
           { id: 'Dhurandar', label: 'Dhurandar Support Radar', icon: Sparkles },
@@ -265,7 +269,18 @@ export const App: React.FC = () => {
         })}
       </div>
 
-      {activeTab === 'microstructure' ? (
+      {activeTab === 'best-trades' ? (
+        <BestTradesView
+          theme={theme}
+          onSelectStrike={setSelectedStrike}
+          onJumpToTerminal={() => setActiveTab('strategy-terminal')}
+        />
+      ) : activeTab === 'strategy-terminal' ? (
+        <StrategyTerminalView
+          theme={theme}
+          onSelectStrike={setSelectedStrike}
+        />
+      ) : activeTab === 'microstructure' ? (
         <MicrostructureRadarView
           theme={theme}
           onSelectStrike={setSelectedStrike}
