@@ -28,10 +28,43 @@ CHART_PNG_PATH = config.DATA_DIR / "microstructure_replay_charts.png"
 DAILY_CSV_PATH = config.DATA_DIR / "nifty_daily_data.csv"
 
 DEFAULT_SPOT_TOKEN = config.NIFTY_SPOT_TOKEN
-DEFAULT_FUT_TOKEN = "61471"     # Fallback front-month futures token
-DEFAULT_CE_TOKEN = "64433"      # NIFTY23NOV2624850CE
-DEFAULT_PE_TOKEN = "64179"      # NIFTY23NOV2621050PE
+DEFAULT_FUT_TOKEN = "58875"     # Fallback front-month NIFTY29DEC26FUT token
+DEFAULT_CE_TOKEN = "64433"      # NIFTY23NOV2624850CE (Nov benchmark)
+DEFAULT_PE_TOKEN = "64179"      # NIFTY23NOV2621050PE (Nov benchmark)
 DEFAULT_REPLAY_START = "2026-10-27"
+
+
+def _resolve_front_month_nifty_fut(api: Any) -> Tuple[str, str]:
+    """Resolves the nearest active NIFTY Futures contract strictly sorted by expiry date."""
+    import re
+    fut_token = DEFAULT_FUT_TOKEN
+    fut_symbol = "NIFTY29DEC26FUT"
+    if not api:
+        return fut_token, fut_symbol
+    try:
+        today = datetime.date.today()
+        res_scrip = api.searchScrip(exchange="NFO", searchscrip="NIFTY")
+        if res_scrip.get("status") and res_scrip.get("data"):
+            futs = []
+            for x in res_scrip["data"]:
+                tsym = x.get("tradingsymbol", "")
+                tok = str(x.get("symboltoken", ""))
+                if not tok or " " in tok:
+                    continue
+                m = re.match(r"^NIFTY(\d{2}[A-Z]{3}\d{2})FUT$", tsym)
+                if m:
+                    try:
+                        exp_d = datetime.datetime.strptime(m.group(1), "%d%b%y").date()
+                        if exp_d >= today:
+                            futs.append((exp_d, tok, tsym))
+                    except Exception:
+                        pass
+            if futs:
+                futs.sort(key=lambda item: item[0])
+                _, fut_token, fut_symbol = futs[0]
+    except Exception as e:
+        print(f"[Microstructure] searchScrip notice: {e}; using fallback {fut_symbol}")
+    return fut_token, fut_symbol
 
 
 def _evaluate_directive(ret5: float, basis_pts: float) -> Tuple[str, str, str]:
@@ -65,26 +98,12 @@ def fetch_microstructure_data() -> Tuple[float, float, str, Dict[str, Any], list
     if vix <= 0:
         vix = 17.47
 
-    fut_token = DEFAULT_FUT_TOKEN
-    fut_symbol = "NIFTY23NOV26FUT"
+    fut_token, fut_symbol = _resolve_front_month_nifty_fut(api)
 
-    try:
-        res_scrip = api.searchScrip(exchange="NFO", searchscrip="NIFTY")
-        if res_scrip.get("status") and res_scrip.get("data"):
-            futs = [
-                x for x in res_scrip["data"]
-                if x.get("tradingsymbol", "").startswith("NIFTY")
-                and x.get("tradingsymbol", "").endswith("FUT")
-                and "NIFTYNXT" not in x.get("tradingsymbol", "")
-            ]
-            for f in futs:
-                tok = f.get("symboltoken", "")
-                if " " not in tok:
-                    fut_token = tok
-                    fut_symbol = f.get("tradingsymbol", fut_symbol)
-                    break
-    except Exception as e:
-        print(f"[Microstructure] searchScrip notice: {e}; using fallback {fut_symbol}")
+    import microstructure_cycles
+    active_cycle = microstructure_cycles.get_active_cycle()
+    active_ce_token = str(active_cycle.get("ce_token", "")) if active_cycle else ""
+    active_pe_token = str(active_cycle.get("pe_token", "")) if active_cycle else ""
 
     atm_round = round(spot / 100.0) * 100
     offsets = [0, 100, 200, 300, 500, -100, -200, -300, -500]
@@ -120,8 +139,14 @@ def fetch_microstructure_data() -> Tuple[float, float, str, Dict[str, Any], list
     except Exception:
         pass
 
+    extra_tokens = [DEFAULT_CE_TOKEN, DEFAULT_PE_TOKEN]
+    if active_ce_token:
+        extra_tokens.append(active_ce_token)
+    if active_pe_token:
+        extra_tokens.append(active_pe_token)
+
     batch_tokens = list(dict.fromkeys(
-        [fut_token] + call_tokens + put_tokens + [DEFAULT_CE_TOKEN, DEFAULT_PE_TOKEN]
+        [fut_token] + call_tokens + put_tokens + extra_tokens
     ))
     print(f"[Microstructure] Dispatching 1 single batch quote query for {len(batch_tokens)} instrument tokens...")
 
@@ -132,6 +157,8 @@ def fetch_microstructure_data() -> Tuple[float, float, str, Dict[str, Any], list
     puts_data = []
     replay_ce_quote = None
     replay_pe_quote = None
+    active_ce_quote = None
+    active_pe_quote = None
 
     if res_market.get("status") and res_market.get("data", {}).get("fetched"):
         for it in res_market["data"]["fetched"]:
@@ -140,6 +167,10 @@ def fetch_microstructure_data() -> Tuple[float, float, str, Dict[str, Any], list
                 replay_ce_quote = it
             elif tok == DEFAULT_PE_TOKEN:
                 replay_pe_quote = it
+            if active_ce_token and tok == active_ce_token:
+                active_ce_quote = it
+            elif active_pe_token and tok == active_pe_token:
+                active_pe_quote = it
 
             if tok == fut_token or it.get("tradingSymbol") == fut_symbol:
                 fut_data = it
@@ -163,11 +194,17 @@ def fetch_microstructure_data() -> Tuple[float, float, str, Dict[str, Any], list
         }
 
     fut_data["_lot_size"] = lot_size
+    fut_data["_fut_token"] = fut_token
     if replay_ce_quote:
         fut_data["_replay_ce_ltp"] = float(replay_ce_quote.get("ltp", 0.0))
         fut_data["_replay_ce_vol"] = int(float(replay_ce_quote.get("tradeVolume", 0)) / max(1, lot_size))
     if replay_pe_quote:
         fut_data["_replay_pe_ltp"] = float(replay_pe_quote.get("ltp", 0.0))
+    if active_ce_quote:
+        fut_data["_active_ce_ltp"] = float(active_ce_quote.get("ltp", 0.0))
+        fut_data["_active_ce_vol"] = int(float(active_ce_quote.get("tradeVolume", 0)) / max(1, lot_size))
+    if active_pe_quote:
+        fut_data["_active_pe_ltp"] = float(active_pe_quote.get("ltp", 0.0))
 
     return spot, vix, fut_symbol, fut_data, calls_data, puts_data
 
@@ -442,6 +479,10 @@ def sync_replay_to_latest(
     ce_ltp_live: Optional[float] = None,
     ce_vol_live: Optional[int] = None,
     pe_ltp_live: Optional[float] = None,
+    fut_token: Optional[str] = None,
+    active_ce_ltp: Optional[float] = None,
+    active_ce_vol: Optional[int] = None,
+    active_pe_ltp: Optional[float] = None,
 ) -> pd.DataFrame:
     """Incrementally updates local replay CSV with missing trading sessions and current quote."""
     if not REPLAY_CSV_PATH.exists():
@@ -465,6 +506,7 @@ def sync_replay_to_latest(
     except Exception:
         return df_existing
 
+    resolved_fut_token = fut_token or _resolve_front_month_nifty_fut(smart_client.smart_api)[0]
     new_rows = []
     if smart_client.is_connected and (target_dt > last_dt):
         from_dt = datetime.datetime.combine(last_dt + datetime.timedelta(days=1), datetime.time(0, 0))
@@ -472,7 +514,7 @@ def sync_replay_to_latest(
         df_spot = _fetch_paced_daily_df(DEFAULT_SPOT_TOKEN, "NSE", from_dt, to_dt)
 
         if not df_spot.empty:
-            df_fut = _fetch_paced_daily_df(DEFAULT_FUT_TOKEN, "NFO", from_dt, to_dt)
+            df_fut = _fetch_paced_daily_df(resolved_fut_token, "NFO", from_dt, to_dt)
             df_ce = _fetch_paced_daily_df(DEFAULT_CE_TOKEN, "NFO", from_dt, to_dt)
             df_pe = _fetch_paced_daily_df(DEFAULT_PE_TOKEN, "NFO", from_dt, to_dt)
 
@@ -534,13 +576,27 @@ def sync_replay_to_latest(
             "Trader_Action": "",
         })
 
-    if not new_rows:
-        return df_existing
+    if new_rows:
+        df_combined = pd.concat([df_existing, pd.DataFrame(new_rows)], ignore_index=True)
+        df_combined = _recompute_5d_returns_and_directives(df_combined)
+        df_combined.to_csv(REPLAY_CSV_PATH, index=False)
+        print(f"[ReplaySync] Updated {REPLAY_CSV_PATH.name} through {df_combined['Date'].iloc[-1]} ({len(df_combined)} sessions).")
+    else:
+        df_combined = df_existing
 
-    df_combined = pd.concat([df_existing, pd.DataFrame(new_rows)], ignore_index=True)
-    df_combined = _recompute_5d_returns_and_directives(df_combined)
-    df_combined.to_csv(REPLAY_CSV_PATH, index=False)
-    print(f"[ReplaySync] Updated {REPLAY_CSV_PATH.name} through {df_combined['Date'].iloc[-1]} ({len(df_combined)} sessions).")
+    try:
+        import microstructure_cycles
+        microstructure_cycles.sync_active_cycle_replay(
+            df_live_replay=df_combined,
+            fut_token=resolved_fut_token,
+            ce_ltp_live=active_ce_ltp,
+            ce_vol_live=active_ce_vol,
+            pe_ltp_live=active_pe_ltp,
+            live_session_date=live_session_date,
+        )
+    except Exception as exc:
+        print(f"[ReplaySync] Active cycle sync warning: {exc}")
+
     return df_combined
 
 

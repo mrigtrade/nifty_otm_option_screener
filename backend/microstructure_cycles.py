@@ -10,6 +10,7 @@ Manages multi-cycle positional strangle tracking:
 
 import os
 import json
+import time
 import shutil
 import datetime
 from pathlib import Path
@@ -78,30 +79,53 @@ DEFAULT_CYCLES = [
         "pe_target_lock": 17.50,
         "pe_target_executed_date": None,
         "initial_credit": 58.00,
-        "lot_size": 25,
+        "lot_size": 65,
         "csv_file": "cycle_2026_12_dec.csv",
         "disciplined_pnl_str": "+₹0.00 / lot (Active Tracking)",
         "unhedged_blowout_str": "Active Positional Strangle",
-        "case_study_summary": "Active month-end strangle deployment at ~46 DTE targeting 50% decay (₹29.00 credit capture / 0.6% ROC). 2.0x Hard Stop is active at ₹46.00 for CE and ₹70.00 for PE.",
+        "case_study_summary": "Active month-end strangle deployment targeting 50% decay (₹29.00 credit capture). 2.0x Hard Stop is active at ₹46.00 for 27,700 CE and ₹70.00 for 22,500 PE.",
         "archived_at": None
     }
 ]
 
 
 def get_all_cycles() -> List[Dict[str, Any]]:
-    """Returns the full list of registered cycles from storage or initializes defaults."""
+    """Returns the full list of registered cycles with live DTE labels updated for active cycles."""
+    cycles = None
     if CYCLES_REGISTRY_PATH.exists():
         try:
             with open(CYCLES_REGISTRY_PATH, "r") as f:
                 data = json.load(f)
                 if isinstance(data, list) and len(data) > 0:
-                    return data
+                    cycles = data
         except Exception as e:
             print(f"[CycleManager] Error reading registry: {e}")
 
-    # Save defaults
-    save_cycles_registry(DEFAULT_CYCLES)
-    return DEFAULT_CYCLES
+    if not cycles:
+        cycles = [dict(c) for c in DEFAULT_CYCLES]
+        save_cycles_registry(cycles)
+
+    today = datetime.date.today()
+    for c in cycles:
+        if c.get("status") == "active" and c.get("expiry_date"):
+            try:
+                exp_d = datetime.datetime.strptime(c["expiry_date"], "%Y-%m-%d").date()
+                rem_dte = max(0, (exp_d - today).days)
+                c["dte_label"] = f"{rem_dte} DTE (Active)"
+                if c.get("lot_size") == 25:
+                    c["lot_size"] = 65
+            except Exception:
+                pass
+    return cycles
+
+
+def get_active_cycle() -> Optional[Dict[str, Any]]:
+    """Returns the currently active trading cycle (e.g. dec_2026), falling back to last cycle."""
+    cycles = get_all_cycles()
+    for c in cycles:
+        if c.get("status") == "active":
+            return c
+    return cycles[-1] if cycles else None
 
 
 def save_cycles_registry(cycles: List[Dict[str, Any]]) -> None:
@@ -216,10 +240,142 @@ def load_cycle_replay(cycle_id: str) -> Tuple[Optional[Dict[str, Any]], List[Dic
                 "net_pnl_blind_lot": round(net_pnl_blind * lot_size, 2)
             })
 
+        if meta.get("status") == "active" and records:
+            last_rec = records[-1]
+            pnl_pts = last_rec["net_pnl_disciplined_pts"]
+            pnl_lot = last_rec["net_pnl_disciplined_lot"]
+            sign_p = "+" if pnl_pts >= 0 else "-"
+            meta["disciplined_pnl_str"] = f"{sign_p}₹{abs(pnl_lot):,.2f} / lot ({sign_p}₹{abs(pnl_pts):.2f} / sh)"
+            meta["unhedged_blowout_str"] = f"Live Tracking ({records[0]['date']} → {last_rec['date']})"
+
         return meta, records
     except Exception as e:
         print(f"[CycleManager] Error loading cycle replay {cycle_id}: {e}")
         return meta, []
+
+
+def sync_active_cycle_replay(
+    df_live_replay: pd.DataFrame,
+    fut_token: str,
+    ce_ltp_live: Optional[float] = None,
+    ce_vol_live: Optional[int] = None,
+    pe_ltp_live: Optional[float] = None,
+    live_session_date: Optional[str] = None,
+) -> Optional[pd.DataFrame]:
+    """
+    Synchronizes the active trading cycle CSV (e.g. cycle_2026_12_dec.csv) up through
+    the latest session using SmartAPI daily candles for the active cycle's CE/PE tokens
+    and front-month futures, plus today's live intraday quotes.
+    """
+    from data_engine.smartapi_client import smart_client
+
+    active_meta = get_active_cycle()
+    if not active_meta or active_meta.get("status") != "active":
+        return None
+
+    csv_name = active_meta.get("csv_file", "cycle_2026_12_dec.csv")
+    csv_path = ARCHIVES_DIR / csv_name
+    ce_strike = int(active_meta.get("ce_strike", 27700))
+    pe_strike = int(active_meta.get("pe_strike", 22500))
+    ce_token = str(active_meta.get("ce_token", "64273"))
+    pe_token = str(active_meta.get("pe_token", "55327"))
+
+    ce_col = f"{ce_strike}_CE_LTP"
+    ce_vol_col = f"{ce_strike}_CE_Volume"
+    pe_col = f"{pe_strike}_PE_LTP"
+
+    if csv_path.exists():
+        try:
+            df_cycle = pd.read_csv(csv_path)
+        except Exception:
+            df_cycle = pd.DataFrame()
+    else:
+        df_cycle = pd.DataFrame()
+
+    if df_live_replay is None or df_live_replay.empty:
+        return df_cycle
+
+    last_cycle_date = str(df_cycle["Date"].max()) if (not df_cycle.empty and "Date" in df_cycle.columns) else "2026-11-10"
+    missing_live_df = df_live_replay[df_live_replay["Date"] > last_cycle_date].copy()
+    has_live_today = bool(live_session_date and (not df_cycle.empty) and (live_session_date >= last_cycle_date))
+
+    if missing_live_df.empty and not has_live_today:
+        return df_cycle
+
+    # Fetch missing historical daily bars for the active cycle's CE & PE contracts
+    ce_hist_map: Dict[str, Tuple[float, int]] = {}
+    pe_hist_map: Dict[str, float] = {}
+
+    if smart_client.is_connected and (not missing_live_df.empty):
+        try:
+            start_dt = datetime.datetime.strptime(missing_live_df["Date"].min(), "%Y-%m-%d") - datetime.timedelta(days=1)
+            end_dt = datetime.datetime.now()
+            df_ce_h = smart_client.fetch_candle_data(token=ce_token, exchange="NFO", interval="ONE_DAY", from_date=start_dt, to_date=end_dt)
+            if df_ce_h is not None and not df_ce_h.empty:
+                for idx_dt, r in df_ce_h.iterrows():
+                    d_str = idx_dt.strftime("%Y-%m-%d")
+                    ce_hist_map[d_str] = (round(float(r["close"]), 2), int(r.get("volume", 0)))
+            time.sleep(0.35)
+            df_pe_h = smart_client.fetch_candle_data(token=pe_token, exchange="NFO", interval="ONE_DAY", from_date=start_dt, to_date=end_dt)
+            if df_pe_h is not None and not df_pe_h.empty:
+                for idx_dt, r in df_pe_h.iterrows():
+                    d_str = idx_dt.strftime("%Y-%m-%d")
+                    pe_hist_map[d_str] = round(float(r["close"]), 2)
+        except Exception as exc:
+            print(f"[CycleManager] Active cycle candle fetch warning: {exc}")
+
+    # Merge existing rows with missing/updated live rows
+    existing_map: Dict[str, Dict[str, Any]] = {}
+    if not df_cycle.empty:
+        for _, r in df_cycle.iterrows():
+            existing_map[str(r["Date"])] = r.to_dict()
+
+    prev_ce = float(df_cycle[ce_col].iloc[-1]) if (not df_cycle.empty and ce_col in df_cycle.columns) else float(active_meta.get("ce_entry_price", 23.0))
+    prev_pe = float(df_cycle[pe_col].iloc[-1]) if (not df_cycle.empty and pe_col in df_cycle.columns) else float(active_meta.get("pe_entry_price", 35.0))
+
+    target_rows = df_live_replay[df_live_replay["Date"] >= last_cycle_date]
+    for _, r in target_rows.iterrows():
+        d_str = str(r["Date"])
+        # Preserve original Nov 08-13 calibrated rows unless updating today's live session or appending newer dates
+        if d_str in existing_map and d_str != live_session_date:
+            prev_ce = float(existing_map[d_str].get(ce_col, prev_ce))
+            prev_pe = float(existing_map[d_str].get(pe_col, prev_pe))
+            continue
+
+        ce_val, ce_vol_val = ce_hist_map.get(d_str, (prev_ce, 0))
+        pe_val = pe_hist_map.get(d_str, prev_pe)
+
+        if live_session_date and d_str == live_session_date:
+            if ce_ltp_live is not None and ce_ltp_live > 0:
+                ce_val = round(float(ce_ltp_live), 2)
+            if ce_vol_live is not None and ce_vol_live > 0:
+                ce_vol_val = int(ce_vol_live)
+            if pe_ltp_live is not None and pe_ltp_live > 0:
+                pe_val = round(float(pe_ltp_live), 2)
+
+        prev_ce = ce_val
+        prev_pe = pe_val
+
+        existing_map[d_str] = {
+            "Date": d_str,
+            "Spot": round(float(r["Spot"]), 2),
+            "5d_Return_%": round(float(r["5d_Return_%"]), 2),
+            "Futures_LTP": round(float(r["Futures_LTP"]), 2),
+            "Futures_Basis_pts": round(float(r["Futures_Basis_pts"]), 2),
+            "Futures_Basis_%": round(float(r["Futures_Basis_%"]), 2),
+            "Futures_Volume": int(r["Futures_Volume"]),
+            ce_col: round(float(ce_val), 2),
+            ce_vol_col: int(ce_vol_val),
+            pe_col: round(float(pe_val), 2),
+            "Microstructure_Regime": str(r["Microstructure_Regime"]),
+            "Microstructure_Directive": str(r["Microstructure_Directive"]),
+            "Trader_Action": str(r["Trader_Action"]),
+        }
+
+    out_df = pd.DataFrame(sorted(existing_map.values(), key=lambda x: x["Date"]))
+    out_df.to_csv(csv_path, index=False)
+    print(f"[CycleManager] Synced active cycle {active_meta['id']} -> {csv_name} through {out_df['Date'].iloc[-1]} ({len(out_df)} sessions).")
+    return out_df
 
 
 def archive_current_cycle(cycle_id: str, final_summary: Optional[str] = None) -> Dict[str, Any]:

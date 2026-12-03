@@ -75,7 +75,7 @@ export const MicrostructureRadarView: React.FC<MicrostructureRadarViewProps> = (
   const [chartImgTs, setChartImgTs] = useState<number>(() => Date.now());
 
   // Multi-cycle management state
-  const [selectedCycleId, setSelectedCycleId] = useState<string>('nov_2026');
+  const [selectedCycleId, setSelectedCycleId] = useState<string>('dec_2026');
   const [isArchiving, setIsArchiving] = useState<boolean>(false);
   const [archiveMsg, setArchiveMsg] = useState<string>('');
 

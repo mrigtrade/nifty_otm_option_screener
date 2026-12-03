@@ -234,22 +234,33 @@ def _collect_positional_contracts(spot: float) -> Tuple[List[str], List[Dict[str
 
 
 def _fetch_futures_snapshot(api: Any, spot: float) -> List[Dict[str, Any]]:
-    """Fetches near & next month NIFTY futures quotes via SmartAPI."""
+    """Fetches near & next month NIFTY futures quotes via SmartAPI (strictly sorted by expiry ascending)."""
+    import re
     futures_out: List[Dict[str, Any]] = []
     if not api:
         return futures_out
     try:
+        today = datetime.date.today()
         res_scrip = api.searchScrip(exchange="NFO", searchscrip="NIFTY")
         futs = []
         if res_scrip.get("status") and res_scrip.get("data"):
             for x in res_scrip["data"]:
                 tsym = x.get("tradingsymbol", "")
-                if tsym.startswith("NIFTY") and tsym.endswith("FUT") and "NIFTYNXT" not in tsym:
-                    tok = str(x.get("symboltoken", ""))
-                    if tok and " " not in tok:
-                        futs.append({"symbol": tsym, "token": tok})
+                tok = str(x.get("symboltoken", ""))
+                if not tok or " " in tok:
+                    continue
+                m = re.match(r"^NIFTY(\d{2}[A-Z]{3}\d{2})FUT$", tsym)
+                if m:
+                    try:
+                        exp_d = datetime.datetime.strptime(m.group(1), "%d%b%y").date()
+                        if exp_d >= today:
+                            futs.append({"symbol": tsym, "token": tok, "exp_d": exp_d})
+                    except Exception:
+                        pass
+        futs.sort(key=lambda item: item["exp_d"])
         futs = futs[:3]
         if futs:
+            tok_order = {f["token"]: idx for idx, f in enumerate(futs)}
             mkt = api.getMarketData("FULL", {"NFO": [f["token"] for f in futs]})
             if mkt.get("status") and mkt.get("data", {}).get("fetched"):
                 for it in mkt["data"]["fetched"]:
@@ -257,9 +268,11 @@ def _fetch_futures_snapshot(api: Any, spot: float) -> List[Dict[str, Any]]:
                     close_prev = float(it.get("close") or ltp)
                     oi = int(it.get("opnInterest") or 0)
                     vol = int(it.get("tradeVolume") or 0)
+                    tok = str(it.get("symbolToken", ""))
                     futures_out.append({
                         "symbol": it.get("tradingSymbol", ""),
-                        "token": str(it.get("symbolToken", "")),
+                        "token": tok,
+                        "_order": tok_order.get(tok, 99),
                         "ltp": round(ltp, 2),
                         "prev_close": round(close_prev, 2),
                         "change_pts": round(ltp - close_prev, 2),
@@ -267,6 +280,7 @@ def _fetch_futures_snapshot(api: Any, spot: float) -> List[Dict[str, Any]]:
                         "oi": oi,
                         "volume": vol,
                     })
+                futures_out.sort(key=lambda item: item.get("_order", 99))
     except Exception as exc:
         print(f"[StrategyTerminal] Futures fetch warning: {exc}")
     return futures_out

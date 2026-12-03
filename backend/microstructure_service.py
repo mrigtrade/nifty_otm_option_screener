@@ -284,6 +284,10 @@ def ensure_current_session_data(force: bool = False):
                     ce_ltp_live=fut_data.get("_replay_ce_ltp"),
                     ce_vol_live=fut_data.get("_replay_ce_vol"),
                     pe_ltp_live=fut_data.get("_replay_pe_ltp"),
+                    fut_token=fut_data.get("_fut_token"),
+                    active_ce_ltp=fut_data.get("_active_ce_ltp"),
+                    active_ce_vol=fut_data.get("_active_ce_vol"),
+                    active_pe_ltp=fut_data.get("_active_pe_ltp"),
                 )
 
                 # Regenerate 4-panel chart only if CSV updated more recently than PNG
@@ -727,7 +731,9 @@ def get_full_microstructure_payload(cycle_id: Optional[str] = None) -> Dict[str,
     ensure_current_session_data(force=False)
 
     cycles = microstructure_cycles.get_all_cycles()
-    selected_cycle_id = cycle_id or "nov_2026"
+    active_cycle = microstructure_cycles.get_active_cycle()
+    default_cycle_id = active_cycle.get("id", "dec_2026") if active_cycle else "dec_2026"
+    selected_cycle_id = cycle_id or default_cycle_id
     valid_ids = [c.get("id") for c in cycles]
     if selected_cycle_id not in valid_ids and valid_ids:
         selected_cycle_id = valid_ids[0]
@@ -884,6 +890,10 @@ def _execute_script_worker(mode: str):
                     ce_ltp_live=fut_data.get("_replay_ce_ltp"),
                     ce_vol_live=fut_data.get("_replay_ce_vol"),
                     pe_ltp_live=fut_data.get("_replay_pe_ltp"),
+                    fut_token=fut_data.get("_fut_token"),
+                    active_ce_ltp=fut_data.get("_active_ce_ltp"),
+                    active_ce_vol=fut_data.get("_active_ce_vol"),
+                    active_pe_ltp=fut_data.get("_active_pe_ltp"),
                 )
                 logs.append(f"[Replay] Synced {REPLAY_CSV_PATH.name} through {rec.get('Date')}.")
 
