@@ -44,7 +44,8 @@ interface QuadrantMatrixViewProps {
 export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, data }) => {
   const isDark = theme === 'dark';
   const [selectedScenarioId, setSelectedScenarioId] = useState<string>('base_pin');
-  const [showHistoricalTrail, setShowHistoricalTrail] = useState<boolean>(true);
+  const [trailMode, setTrailMode] = useState<'off' | '5d' | 'all'>('5d');
+  const [showScenarios, setShowScenarios] = useState<boolean>(false);
   const [hoveredPoint, setHoveredPoint] = useState<{ label: string; x: number; y: number; details: string } | null>(null);
   const [participantData, setParticipantData] = useState<ParticipantAnalysis | undefined>(data.participant_oi);
   const [isSyncingParticipant, setIsSyncingParticipant] = useState<boolean>(false);
@@ -117,6 +118,14 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
 
   const activeScenX = toSvgX(activeScenario.projected_x);
   const activeScenY = toSvgY(activeScenario.projected_y);
+
+  // Visible trail points sliced cleanly (5D default prevents 26-day spiderweb overlap)
+  const visibleTrail = trailMode === 'off' ? [] : (trailMode === '5d' ? trail.slice(-5) : trail);
+
+  // Smart edge-aware placement for TODAY'S SESSION PINPOINT callout
+  const pinpointFlipLeft = currSvgX > centerX + 120;
+  const pinpointX = pinpointFlipLeft ? Math.max(58, currSvgX - 234) : Math.min(svgW - 238, currSvgX + 16);
+  const pinpointY = currSvgY <= centerY + 25 ? Math.max(54, currSvgY - 58) : Math.min(svgH - 80, currSvgY + 14);
 
   const getQuadrantColorClasses = (color: string) => {
     switch (color) {
@@ -259,17 +268,42 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Trail Range Selector: Off / Last 5D / Full Cycle */}
+            <div className={`flex items-center rounded-xl p-0.5 border text-xs font-semibold ${
+              isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-300'
+            }`}>
+              <span className="px-2 text-[10px] uppercase tracking-wider text-slate-400">Trail:</span>
+              {([
+                { id: 'off', label: 'Off' },
+                { id: '5d', label: '5D' },
+                { id: 'all', label: 'Full' }
+              ] as Array<{ id: 'off' | '5d' | 'all'; label: string }>).map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => setTrailMode(opt.id)}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    trailMode === opt.id
+                      ? 'bg-cyan-600 text-white shadow-xs'
+                      : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Scenario Projection Vectors Toggle */}
             <button
-              onClick={() => setShowHistoricalTrail(!showHistoricalTrail)}
-              className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition ${
-                showHistoricalTrail
-                  ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                  : isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-300 text-slate-600'
+              onClick={() => setShowScenarios(!showScenarios)}
+              className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition cursor-pointer ${
+                showScenarios
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : isDark ? 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white' : 'bg-slate-100 border-slate-300 text-slate-600'
               }`}
             >
-              <Activity className="h-3.5 w-3.5" />
-              <span>{showHistoricalTrail ? 'Hide 7-Day Trail' : 'Show 7-Day Trail'}</span>
+              <Target className="h-3.5 w-3.5" />
+              <span>{showScenarios ? 'Hide Scenarios' : 'Show Scenarios'}</span>
             </button>
           </div>
         </div>
@@ -284,19 +318,19 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
             <defs>
               {/* Radial gradients for quadrant highlights */}
               <radialGradient id="gradQ1" cx="60%" cy="40%" r="65%">
-                <stop offset="0%" stopColor="#10b981" stopOpacity="0.18" />
+                <stop offset="0%" stopColor="#10b981" stopOpacity="0.16" />
                 <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
               </radialGradient>
               <radialGradient id="gradQ2" cx="40%" cy="40%" r="65%">
-                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.16" />
+                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.14" />
                 <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
               </radialGradient>
               <radialGradient id="gradQ3" cx="60%" cy="60%" r="65%">
-                <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.16" />
+                <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.14" />
                 <stop offset="100%" stopColor="#06b6d4" stopOpacity="0.02" />
               </radialGradient>
               <radialGradient id="gradQ4" cx="40%" cy="60%" r="65%">
-                <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.22" />
+                <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.20" />
                 <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.03" />
               </radialGradient>
 
@@ -310,146 +344,161 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
               <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
                 <path d="M0,0 L0,6 L6,3 z" fill="#10b981" />
               </marker>
-              <marker id="arrowTrail" markerWidth="6" markerHeight="6" refX="4" refY="2" orient="auto">
-                <path d="M0,0 L0,4 L4,2 z" fill="#06b6d4" opacity="0.7" />
-              </marker>
             </defs>
 
-            {/* Quadrant 2: Top-Left (Deceptive Range / Coiling Squeeze) */}
-            <rect x="50" y="45" width="450" height="225" fill="url(#gradQ2)" stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" rx="10" />
-            <text x="65" y="75" fill="#f59e0b" fontSize="13" fontWeight="bold">QUADRANT 2: DECEPTIVE RANGE</text>
-            <text x="65" y="93" fill="#fbbf24" fontSize="10" opacity="0.9">Coiling Squeeze Risk (-GEX & High NTSI)</text>
-            <text x="65" y="112" fill="#d1d5db" fontSize="9">• Win Rate: 55%-65% | Pro-Trend Dealer Hedging</text>
-            <text x="65" y="127" fill="#d1d5db" fontSize="9">• Action: Stand Aside or Widen Wings to &gt;= 14.5% OTM</text>
-            <text x="65" y="142" fill="#d1d5db" fontSize="9">• Superficial range conceals fragile short gamma coil</text>
+            {/* Quadrant 2: Top-Left (Corner watermark only — full notes below plot) */}
+            <rect x="50" y="45" width="450" height="225" fill="url(#gradQ2)" stroke="#f59e0b" strokeWidth={prevailing.id === 'Q2' ? 2 : 1} strokeDasharray="3 3" opacity={prevailing.id === 'Q2' ? 0.95 : 0.6} rx="10" />
+            <text x="65" y="70" fill="#f59e0b" fontSize="12" fontWeight="bold" opacity="0.9">Q2: DECEPTIVE RANGE</text>
+            <text x="65" y="86" fill="#fbbf24" fontSize="9.5" opacity="0.75">Coiling Squeeze (-GEX &amp; High NTSI) • Widen Wings ≥14.5%</text>
 
-            {/* Quadrant 1: Top-Right (Prime Setup / Option Seller's Paradise) */}
-            <rect x="500" y="45" width="450" height="225" fill="url(#gradQ1)" stroke="#10b981" strokeWidth="1.5" opacity="0.8" rx="10" />
-            <text x="520" y="75" fill="#10b981" fontSize="13" fontWeight="bold">QUADRANT 1: PRIME SETUP (SELLER'S PARADISE)</text>
-            <text x="520" y="93" fill="#34d399" fontSize="10" opacity="0.9">Volatility Shock-Absorbed (+GEX & High NTSI)</text>
-            <text x="520" y="112" fill="#d1d5db" fontSize="9">• Win Rate: 95%-98% | Counter-Trend Dealer Hedging</text>
-            <text x="520" y="127" fill="#d1d5db" fontSize="9">• Action: Deploy Full Symmetrical OTM Strangles (~40-55 DTE)</text>
-            <text x="520" y="142" fill="#d1d5db" fontSize="9">• MMs sell rallies & buy dips — Realized Vol &lt; Implied Vol</text>
+            {/* Quadrant 1: Top-Right */}
+            <rect x="500" y="45" width="450" height="225" fill="url(#gradQ1)" stroke="#10b981" strokeWidth={prevailing.id === 'Q1' ? 2 : 1.2} opacity={prevailing.id === 'Q1' ? 0.95 : 0.65} rx="10" />
+            <text x="935" y="70" fill="#10b981" fontSize="12" fontWeight="bold" textAnchor="end" opacity="0.9">Q1: PRIME SETUP (SELLER’S PARADISE)</text>
+            <text x="935" y="86" fill="#34d399" fontSize="9.5" textAnchor="end" opacity="0.75">+GEX &amp; High NTSI • 95–98% Win • Full Strangles</text>
 
-            {/* Quadrant 4: Bottom-Left (Danger Zone / Option Seller's Graveyard) */}
-            <rect x="50" y="270" width="450" height="285" fill="url(#gradQ4)" stroke="#f43f5e" strokeWidth="1.5" opacity="0.85" rx="10" />
-            <text x="65" y="300" fill="#f43f5e" fontSize="13" fontWeight="bold">QUADRANT 4: DANGER ZONE (SELLER'S GRAVEYARD)</text>
-            <text x="65" y="318" fill="#fb7185" fontSize="10" opacity="0.9">Runaway Momentum & Squeeze Accelerator (-GEX & Low NTSI)</text>
-            <text x="65" y="337" fill="#d1d5db" fontSize="9">• Win Rate: &lt; 35% | Forced Pro-Trend Hedging (Fueling Fire)</text>
-            <text x="65" y="352" fill="#d1d5db" fontSize="9">• Action: 100% CASH / VETO ALL NAKED SHORT OPTIONS</text>
-            <text x="65" y="367" fill="#d1d5db" fontSize="9">• Severe blowout hazard: Realized Vol &gt;&gt; Implied Vol</text>
+            {/* Quadrant 4: Bottom-Left (Tucked into bottom-left outer corner away from dots) */}
+            <rect x="50" y="270" width="450" height="285" fill="url(#gradQ4)" stroke="#f43f5e" strokeWidth={prevailing.id === 'Q4' ? 2 : 1.2} opacity={prevailing.id === 'Q4' ? 0.95 : 0.7} rx="10" />
+            <text x="65" y="520" fill="#f43f5e" fontSize="12" fontWeight="bold" opacity="0.9">Q4: DANGER ZONE (GRAVEYARD)</text>
+            <text x="65" y="536" fill="#fb7185" fontSize="9.5" opacity="0.75">-GEX &amp; Low NTSI • &lt;35% Win • 100% Cash / Veto Naked</text>
 
-            {/* Quadrant 3: Bottom-Right (Mean Reversion Dip / Buffered Trend) */}
-            <rect x="500" y="270" width="450" height="285" fill="url(#gradQ3)" stroke="#06b6d4" strokeWidth="1" strokeDasharray="3 3" opacity="0.7" rx="10" />
-            <text x="520" y="300" fill="#06b6d4" fontSize="13" fontWeight="bold">QUADRANT 3: MEAN REVERSION / BUFFERED TREND</text>
-            <text x="520" y="318" fill="#38bdf8" fontSize="10" opacity="0.9">Volatility Shock-Absorbed (+GEX & Low NTSI)</text>
-            <text x="520" y="337" fill="#d1d5db" fontSize="9">• Win Rate: 80%-88% | Overhead/Downside Gamma Speedbump</text>
-            <text x="520" y="352" fill="#d1d5db" fontSize="9">• Action: Sell Credit Spreads Away from Active Trend</text>
-            <text x="520" y="367" fill="#d1d5db" fontSize="9">• Trending momentum cushioned & absorbed at strike walls</text>
+            {/* Quadrant 3: Bottom-Right (Tucked into bottom-right outer corner) */}
+            <rect x="500" y="270" width="450" height="285" fill="url(#gradQ3)" stroke="#06b6d4" strokeWidth={prevailing.id === 'Q3' ? 2 : 1} strokeDasharray="3 3" opacity={prevailing.id === 'Q3' ? 0.95 : 0.6} rx="10" />
+            <text x="935" y="520" fill="#06b6d4" fontSize="12" fontWeight="bold" textAnchor="end" opacity="0.9">Q3: BUFFERED TREND / DIP</text>
+            <text x="935" y="536" fill="#38bdf8" fontSize="9.5" textAnchor="end" opacity="0.75">+GEX &amp; Low NTSI • 80–88% Win • Credit Spreads</text>
 
             {/* Axes & Threshold Lines */}
-            {/* Center Vertical Axis: Gamma Flip (S*) Line */}
-            <line x1={centerX} y1="35" x2={centerX} y2="570" stroke="#06b6d4" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.8" />
+            <line x1={centerX} y1="35" x2={centerX} y2="570" stroke="#06b6d4" strokeWidth="2" strokeDasharray="5 5" opacity="0.7" />
             <rect x={centerX - 95} y="15" width="190" height="22" rx="6" fill="#0f172a" stroke="#06b6d4" strokeWidth="1" />
             <text x={centerX} y="30" fill="#38bdf8" fontSize="10.5" fontWeight="bold" textAnchor="middle">
               GAMMA FLIP LINE (S* = {data.gamma_flip_strike})
             </text>
 
-            {/* Center Horizontal Axis: NTSI Threshold Line */}
-            <line x1="35" y1={centerY} x2="965" y2={centerY} stroke="#94a3b8" strokeWidth="2" strokeDasharray="4 4" opacity="0.7" />
-            <rect x="15" y={centerY - 10} width="110" height="20" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="1" />
-            <text x="70" y={centerY + 3} fill="#cbd5e1" fontSize="9.5" fontWeight="bold" textAnchor="middle">
+            <line x1="35" y1={centerY} x2="965" y2={centerY} stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.6" />
+            <rect x="15" y={centerY - 10} width="104" height="20" rx="5" fill="#0f172a" stroke="#94a3b8" strokeWidth="1" />
+            <text x="67" y={centerY + 3} fill="#cbd5e1" fontSize="9" fontWeight="bold" textAnchor="middle">
               NTSI THRESHOLD (60)
             </text>
 
-            {/* Axis Domain Labels */}
-            <text x="240" y="585" fill="#f43f5e" fontSize="11" fontWeight="bold" textAnchor="middle">
-              ← NEGATIVE DEALER GAMMA (-GEX) | VOLATILITY ACCELERATOR
+            {/* Compact Axis Domain Labels */}
+            <text x="275" y="583" fill="#f43f5e" fontSize="10.5" fontWeight="bold" textAnchor="middle">
+              ← -GEX (VOLATILITY ACCELERATOR)
             </text>
-            <text x="730" y="585" fill="#10b981" fontSize="11" fontWeight="bold" textAnchor="middle">
-              POSITIVE DEALER GAMMA (+GEX) | VOLATILITY SHOCK ABSORBER →
+            <text x="725" y="583" fill="#10b981" fontSize="10.5" fontWeight="bold" textAnchor="middle">
+              +GEX (SHOCK ABSORBER) →
+            </text>
+            <text x="25" y="135" fill="#10b981" fontSize="9.5" fontWeight="bold" transform="rotate(-90 25 135)" textAnchor="middle">
+              HIGH NTSI (CALM) ↑
+            </text>
+            <text x="25" y="425" fill="#f43f5e" fontSize="9.5" fontWeight="bold" transform="rotate(-90 25 425)" textAnchor="middle">
+              LOW NTSI (TREND) ↓
             </text>
 
-            <text x="25" y="100" fill="#10b981" fontSize="10" fontWeight="bold" transform="rotate(-90 25 100)" textAnchor="middle">
-              HIGH NTSI (CALM / RANGE) ↑
-            </text>
-            <text x="25" y="450" fill="#f43f5e" fontSize="10" fontWeight="bold" transform="rotate(-90 25 450)" textAnchor="middle">
-              LOW NTSI (BREAKOUT / TREND) ↓
-            </text>
-
-            {/* Historical 7-Day Trail */}
-            {showHistoricalTrail && trail.length > 1 && (
-              <g className="transition-opacity duration-300">
-                {/* Trail path polyline */}
-                <path
-                  d={trail.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${toSvgX(pt.x)} ${toSvgY(pt.y)}`).join(' ')}
-                  fill="none"
-                  stroke="#06b6d4"
-                  strokeWidth="2"
-                  strokeDasharray="4 3"
-                  opacity="0.65"
-                />
-                {trail.map((pt, i) => {
+            {/* Progressive-Faded Historical Trail */}
+            {visibleTrail.length > 1 && (
+              <g>
+                {visibleTrail.slice(0, -1).map((pt, i) => {
+                  const nextPt = visibleTrail[i + 1];
+                  const segOpacity = 0.25 + (0.65 * i) / Math.max(1, visibleTrail.length - 1);
+                  return (
+                    <line
+                      key={`seg-${pt.date}`}
+                      x1={toSvgX(pt.x)}
+                      y1={toSvgY(pt.y)}
+                      x2={toSvgX(nextPt.x)}
+                      y2={toSvgY(nextPt.y)}
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                      strokeDasharray="4 3"
+                      opacity={segOpacity}
+                    />
+                  );
+                })}
+                {visibleTrail.map((pt, i) => {
                   const px = toSvgX(pt.x);
                   const py = toSvgY(pt.y);
-                  const isCurrent = i === trail.length - 1;
+                  const isCurrent = i === visibleTrail.length - 1;
+                  const isFirst = i === 0;
+                  const dotOpacity = 0.35 + (0.65 * i) / Math.max(1, visibleTrail.length - 1);
+                  if (isCurrent) return null; // Rendered cleanly by Session Pinpoint beacon
                   return (
-                    <g key={pt.date} className="cursor-pointer" onClick={() => setHoveredPoint({ label: pt.date, x: px, y: py, details: `${pt.date} | Spot: ${pt.spot} | NTSI: ${pt.ntsi} | ${pt.directive}` })}>
-                      <circle cx={px} cy={py} r={isCurrent ? 6 : 4} fill={isCurrent ? '#f43f5e' : '#38bdf8'} stroke="#0f172a" strokeWidth="1.5" />
-                      <text x={px + 8} y={py - 6} fill="#94a3b8" fontSize="8.5" fontWeight="600" opacity="0.85">
-                        {pt.date.split('-').slice(1).join('/')}
-                      </text>
+                    <g
+                      key={pt.date}
+                      className="cursor-pointer"
+                      onClick={() => setHoveredPoint({ label: pt.date, x: px, y: py, details: `${pt.date} | Spot: ${pt.spot} | NTSI: ${pt.ntsi} | ${pt.directive}` })}
+                    >
+                      <circle cx={px} cy={py} r={isFirst ? 5 : 4} fill="#38bdf8" stroke="#0f172a" strokeWidth="1.5" opacity={dotOpacity} />
+                      {(isFirst || trailMode === '5d') && (
+                        <g transform={`translate(${px + 7}, ${py - 12})`}>
+                          <rect x="-2" y="-7" width="34" height="13" rx="3" fill="#0f172a" opacity="0.8" />
+                          <text x="15" y="2" fill="#94a3b8" fontSize="8" fontWeight="600" textAnchor="middle">
+                            {pt.date.split('-').slice(1).join('/')}
+                          </text>
+                        </g>
+                      )}
                     </g>
                   );
                 })}
               </g>
             )}
 
-            {/* Next-Day Scenario Projection Vectors (From Current Session) */}
-            {/* Scenario 1: Bullish Squeeze (+1.0%) */}
-            <path
-              d={`M ${currSvgX} ${currSvgY} Q ${(currSvgX + toSvgX(-85)) / 2} ${(currSvgY + toSvgY(42)) / 2 - 25} ${toSvgX(-85)} ${toSvgY(42)}`}
-              fill="none"
-              stroke="#f43f5e"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-              markerEnd="url(#arrowRed)"
-              opacity="0.8"
-            />
-            <circle cx={toSvgX(-85)} cy={toSvgY(42)} r="5" fill="#f43f5e" />
-            <text x={toSvgX(-85) - 8} y={toSvgY(42) - 8} fill="#f43f5e" fontSize="9" fontWeight="bold" textAnchor="end">
-              Tomorrow +1.0% Squeeze
-            </text>
+            {/* Next-Day Scenario Projection Vectors (Hidden until toggled or selected) */}
+            {(showScenarios || activeScenario.id !== 'base_pin') && (
+              <g>
+                {/* Scenario 1: Bullish Squeeze (+1.0%) */}
+                <path
+                  d={`M ${currSvgX} ${currSvgY} Q ${(currSvgX + toSvgX(-85)) / 2} ${(currSvgY + toSvgY(42)) / 2 - 20} ${toSvgX(-85)} ${toSvgY(42)}`}
+                  fill="none"
+                  stroke="#f43f5e"
+                  strokeWidth="2"
+                  strokeDasharray="4 3"
+                  markerEnd="url(#arrowRed)"
+                  opacity={activeScenario.id === 'bull_squeeze' || showScenarios ? 0.85 : 0.2}
+                />
+                <circle cx={toSvgX(-85)} cy={toSvgY(42)} r="5" fill="#f43f5e" />
+                <g transform={`translate(${Math.max(58, toSvgX(-85) - 6)}, ${toSvgY(42) - 22})`}>
+                  <rect x="0" y="0" width="128" height="17" rx="4" fill="#0f172a" stroke="#f43f5e" strokeWidth="0.8" opacity="0.92" />
+                  <text x="64" y="11.5" fill="#fb7185" fontSize="8.5" fontWeight="bold" textAnchor="middle">
+                    +1.0% Squeeze (Q4)
+                  </text>
+                </g>
 
-            {/* Scenario 2: Mild Rally (+0.4%) */}
-            <path
-              d={`M ${currSvgX} ${currSvgY} L ${toSvgX(-45)} ${toSvgY(48)}`}
-              fill="none"
-              stroke="#f59e0b"
-              strokeWidth="2"
-              strokeDasharray="3 3"
-              markerEnd="url(#arrowAmber)"
-              opacity="0.8"
-            />
-            <circle cx={toSvgX(-45)} cy={toSvgY(48)} r="4.5" fill="#f59e0b" />
-            <text x={toSvgX(-45) - 6} y={toSvgY(48) + 16} fill="#f59e0b" fontSize="8.5" fontWeight="bold" textAnchor="end">
-              Tomorrow +0.4% Drift
-            </text>
+                {/* Scenario 2: Mild Rally (+0.4%) */}
+                <path
+                  d={`M ${currSvgX} ${currSvgY} L ${toSvgX(-45)} ${toSvgY(48)}`}
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="2"
+                  strokeDasharray="3 3"
+                  markerEnd="url(#arrowAmber)"
+                  opacity={activeScenario.id === 'mild_drift' || showScenarios ? 0.85 : 0.2}
+                />
+                <circle cx={toSvgX(-45)} cy={toSvgY(48)} r="4.5" fill="#f59e0b" />
+                <g transform={`translate(${toSvgX(-45) - 55}, ${toSvgY(48) + 10})`}>
+                  <rect x="0" y="0" width="110" height="16" rx="4" fill="#0f172a" stroke="#f59e0b" strokeWidth="0.8" opacity="0.92" />
+                  <text x="55" y="11" fill="#fbbf24" fontSize="8.5" fontWeight="bold" textAnchor="middle">
+                    +0.4% Drift
+                  </text>
+                </g>
 
-            {/* Scenario 4: Bearish Dip (-0.8%) */}
-            <path
-              d={`M ${currSvgX} ${currSvgY} Q ${(currSvgX + toSvgX(30)) / 2} ${(currSvgY + toSvgY(58)) / 2 - 30} ${toSvgX(30)} ${toSvgY(58)}`}
-              fill="none"
-              stroke="#10b981"
-              strokeWidth="2.2"
-              strokeDasharray="4 3"
-              markerEnd="url(#arrowGreen)"
-              opacity="0.85"
-            />
-            <circle cx={toSvgX(30)} cy={toSvgY(58)} r="5" fill="#10b981" />
-            <text x={toSvgX(30) + 8} y={toSvgY(58) - 8} fill="#10b981" fontSize="9" fontWeight="bold">
-              Tomorrow -0.8% Dip (Reversion)
-            </text>
+                {/* Scenario 4: Bearish Dip (-0.8%) */}
+                <path
+                  d={`M ${currSvgX} ${currSvgY} Q ${(currSvgX + toSvgX(30)) / 2} ${(currSvgY + toSvgY(58)) / 2 - 24} ${toSvgX(30)} ${toSvgY(58)}`}
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth="2"
+                  strokeDasharray="4 3"
+                  markerEnd="url(#arrowGreen)"
+                  opacity={activeScenario.id === 'bear_dip' || showScenarios ? 0.85 : 0.2}
+                />
+                <circle cx={toSvgX(30)} cy={toSvgY(58)} r="5" fill="#10b981" />
+                <g transform={`translate(${toSvgX(30) + 10}, ${toSvgY(58) - 8})`}>
+                  <rect x="0" y="0" width="136" height="17" rx="4" fill="#0f172a" stroke="#10b981" strokeWidth="0.8" opacity="0.92" />
+                  <text x="68" y="11.5" fill="#34d399" fontSize="8.5" fontWeight="bold" textAnchor="middle">
+                    -0.8% Dip Reversion
+                  </text>
+                </g>
+              </g>
+            )}
 
             {/* Current Active Simulated Node Highlight */}
             {activeScenario.id !== 'base_pin' && (
@@ -459,21 +508,20 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
               </g>
             )}
 
-            {/* CURRENT SESSION BEACON (The Centerpiece of Attention) */}
+            {/* CURRENT SESSION BEACON (Smart Edge-Aware Callout Placement) */}
             <g className="cursor-pointer">
-              {/* Outer pulsing ring */}
-              <circle cx={currSvgX} cy={currSvgY} r="18" fill="none" stroke="#f43f5e" strokeWidth="1.5" opacity="0.6" className="animate-ping" />
-              <circle cx={currSvgX} cy={currSvgY} r="12" fill="#f43f5e" opacity="0.25" />
+              <circle cx={currSvgX} cy={currSvgY} r="17" fill="none" stroke="#f43f5e" strokeWidth="1.5" opacity="0.55" className="animate-ping" />
+              <circle cx={currSvgX} cy={currSvgY} r="11" fill="#f43f5e" opacity="0.22" />
               <circle cx={currSvgX} cy={currSvgY} r="7" fill="#f43f5e" stroke="#ffffff" strokeWidth="2" />
               <circle cx={currSvgX} cy={currSvgY} r="2.5" fill="#ffffff" />
 
-              {/* High-visibility Callout Label */}
-              <g transform={`translate(${currSvgX + 14}, ${currSvgY - 32})`}>
-                <rect x="0" y="0" width="220" height="42" rx="7" fill="#0f172a" stroke="#f43f5e" strokeWidth="1.5" opacity="0.95" />
-                <text x="10" y="16" fill="#f43f5e" fontSize="10.5" fontWeight="black">
-                  📍 TODAY'S SESSION PINPOINT
+              {/* High-visibility Callout Label (Never overlaps centerline or dot) */}
+              <g transform={`translate(${pinpointX}, ${pinpointY})`}>
+                <rect x="0" y="0" width="218" height="40" rx="7" fill="#0f172a" stroke="#f43f5e" strokeWidth="1.5" opacity="0.95" />
+                <text x="10" y="16" fill="#f43f5e" fontSize="10" fontWeight="bold">
+                  📍 TODAY’S SESSION ({data.session_date.slice(5)})
                 </text>
-                <text x="10" y="32" fill="#cbd5e1" fontSize="9.5" fontWeight="bold" fontFamily="monospace">
+                <text x="10" y="31" fill="#e2e8f0" fontSize="9.5" fontWeight="bold" fontFamily="monospace">
                   Spot: {data.spot.toFixed(1)} | NTSI: {data.ntsi_score} ({prevailing.id})
                 </text>
               </g>
@@ -481,7 +529,7 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
 
             {/* Dynamic Hover Tooltip if active */}
             {hoveredPoint && (
-              <g transform={`translate(${hoveredPoint.x + 10}, ${hoveredPoint.y - 45})`}>
+              <g transform={`translate(${Math.min(svgW - 250, hoveredPoint.x + 10)}, ${Math.max(48, hoveredPoint.y - 45)})`}>
                 <rect x="0" y="0" width="240" height="35" rx="6" fill="#1e293b" stroke="#38bdf8" strokeWidth="1" />
                 <text x="10" y="16" fill="#38bdf8" fontSize="9.5" fontWeight="bold">
                   {hoveredPoint.label}
@@ -492,6 +540,33 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
               </g>
             )}
           </svg>
+        </div>
+
+        {/* Clean 4-Quadrant Operational Reference Strip (Moved below SVG to eliminate clutter) */}
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+          {[
+            { id: 'Q1', title: "Q1: Prime Setup (Paradise)", sub: '+GEX & High NTSI • 95–98% Win', rule: 'Deploy full symmetrical strangles (~40–55 DTE)', cls: 'border-emerald-500/40 bg-emerald-950/15 text-emerald-300' },
+            { id: 'Q2', title: 'Q2: Deceptive Range', sub: '-GEX & High NTSI • 55–65% Win', rule: 'Stand aside or widen wings ≥14.5% OTM', cls: 'border-amber-500/40 bg-amber-950/15 text-amber-300' },
+            { id: 'Q3', title: 'Q3: Buffered Trend', sub: '+GEX & Low NTSI • 80–88% Win', rule: 'Sell defined Credit Spreads away from trend', cls: 'border-cyan-500/40 bg-cyan-950/15 text-cyan-300' },
+            { id: 'Q4', title: 'Q4: Danger Zone (Graveyard)', sub: '-GEX & Low NTSI • <35% Win', rule: '100% Cash / Veto all naked short options', cls: 'border-rose-500/40 bg-rose-950/15 text-rose-300' },
+          ].map((q) => {
+            const isActive = prevailing.id === q.id;
+            return (
+              <div
+                key={q.id}
+                className={`p-2.5 rounded-xl border transition-all ${q.cls} ${
+                  isActive ? 'ring-2 ring-offset-1 ring-offset-slate-950 ring-white/30 opacity-100' : 'opacity-70 hover:opacity-100'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 font-bold">
+                  <span>{q.title}</span>
+                  {isActive && <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/15 uppercase">Active</span>}
+                </div>
+                <div className="text-[10px] opacity-85 mt-0.5 font-mono">{q.sub}</div>
+                <div className="text-[10px] text-slate-300 mt-1">{q.rule}</div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Legend */}
@@ -511,11 +586,11 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-cyan-400 inline-block"></span>
-              <span>Historical Replay Path</span>
+              <span>5D / Cycle Trail (Click any dot for details)</span>
             </span>
           </div>
           <span className="text-[10px] text-slate-500 italic">
-            Click any projection vector to test tomorrow's session scenario
+            Toggle “Show Scenarios” or select a scenario below to preview tomorrow’s vectors
           </span>
         </div>
       </div>
@@ -931,7 +1006,10 @@ export const QuadrantMatrixView: React.FC<QuadrantMatrixViewProps> = ({ theme, d
               return (
                 <button
                   key={scen.id}
-                  onClick={() => setSelectedScenarioId(scen.id)}
+                  onClick={() => {
+                    setSelectedScenarioId(scen.id);
+                    if (scen.id !== 'base_pin') setShowScenarios(true);
+                  }}
                   className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition ${
                     isSelected
                       ? scen.spot_change_pct > 0
